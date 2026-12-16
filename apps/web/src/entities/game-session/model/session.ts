@@ -1,0 +1,75 @@
+import { createStore } from 'zustand/vanilla'
+import type { CountryId, Meta, Purchase, Run, Stance } from './types.ts'
+import { advance, autoSpeed, buy, choose } from './engine.ts'
+import { defaultMeta, spawn } from './spawn.ts'
+import { loadSession, metaKey, saveKey } from './storage.ts'
+
+export const speeds = [1,4,16] as const
+export type Speed = (typeof speeds)[number]
+export const baseMonthMs = 800
+interface GameSession {
+  month:number; status:'ready'|'running'|'paused'; speed:Speed; run:Run|null; meta:Meta; error:string
+  start:(name?:string,requested?:CountryId,seed?:string) => void
+  nextRun:() => void; play:() => void; pause:() => void; advanceMonth:() => void; setSpeed:(s:Speed) => void
+  setStance:(s:Stance) => void; buy:(action:Purchase) => void; choose:(id:string,index:number,month:number) => void
+  setFacts:(enabled:boolean) => void; note:(text:string) => void
+}
+export function createGameSession(storage?: Storage) {
+  const initial = loadSession(storage)
+  const store = createStore<GameSession>((set,get) => {
+    function update(action: (r:Run) => void | boolean, mode?: 'pause' | 'tick') {
+      const state = get()
+      if (!state.run) return
+      const run = structuredClone(state.run)
+      if (action(run) === false) return
+      const stopped = mode === 'pause' || (mode === 'tick' && Boolean(run.pauseReason || run.pending || run.ending))
+      set({run,month:run.currentMonth,meta:run.meta,speed:autoSpeed(run,state.speed),status:stopped ? 'paused' : state.status})
+    }
+    return {run:initial.run,month:initial.run?.currentMonth ?? 0,meta:initial.meta,status:initial.run ? 'paused' : 'ready',speed:initial.speed,error:initial.error,
+      start(name,requested,seed) {
+        if (get().run) return
+        const run = spawn(seed ?? crypto.randomUUID(),get().meta,requested,name)
+        set({run,month:0,status:'paused',meta:run.meta})
+      },
+      nextRun() {
+        if (!get().run?.ending) return
+        set({run:null,month:0,status:'ready',speed:1})
+      },
+      play() {
+        const run = get().run
+        if (!run || run.pending || run.ending) return
+        set({run:{...run,pauseReason:''},status:'running',speed:autoSpeed(run,get().speed)})
+      },
+      pause() { if (get().status === 'running') update(r => {r.pauseReason='Bạn đã tạm dừng.'},'pause') },
+      advanceMonth() { if (get().status === 'running') update(advance,'tick') },
+      setSpeed(speed) { set({speed:get().run ? autoSpeed(get().run!,speed) : speed}) },
+      setStance(stance) { update(r => {
+        if (r.ending || r.pending || r.player.status !== 'IN_PRISON' || r.player.flags.solitaryMonths > 0) return false
+        r.currentStance = stance
+      }) },
+      buy(action) { update(r => buy(r,action),'tick') },
+      choose(id,index,month) { update(r => choose(r,id,index,month),'pause') },
+      setFacts(enabled) { update(r => { r.settings.showRealWorldFacts = enabled }) },
+      note(text) { update(r => {
+        if (r.ending || !text.trim()) return false
+        r.eventLog.push({month:r.currentMonth,title:'Ghi chú',text:text.trim().slice(0,800),kind:'note'})
+      }) },
+    }
+  })
+  if (storage && !initial.error) store.subscribe((state,previous) => {
+    if (state.run === previous.run && state.speed === previous.speed) return
+    try {
+      if (state.run) storage.setItem(saveKey,JSON.stringify({...state.run,speed:state.speed}))
+      storage.setItem(metaKey,JSON.stringify(state.meta ?? defaultMeta()))
+      if (!state.run && previous.run?.ending) {
+        // A finished run remains recoverable until the next intake replaces it.
+      }
+      if (state.error) store.setState({error:''})
+    } catch { if (!state.error) store.setState({error:'Trình duyệt chưa lưu được thay đổi. Hãy giữ tab mở.'}) }
+  })
+  return store
+}
+function browserStorage() {
+  try { return typeof window === 'undefined' ? undefined : window.localStorage } catch { return undefined }
+}
+export const gameSession = createGameSession(browserStorage())

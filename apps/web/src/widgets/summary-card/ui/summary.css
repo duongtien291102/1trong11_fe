@@ -1,0 +1,32 @@
+.summary-card { display: grid; gap: 1.15rem; border-top: 4px solid var(--accent); }
+.summary-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: .8rem; }
+.summary-kicker { font: 600 .74rem var(--mono); color: var(--teal); letter-spacing: .04em; }
+.summary-head h2 { margin: .2rem 0 .3rem; font-size: 1.65rem; }
+.summary-variant { font-weight: 500; font-size: 1.15rem; color: var(--teal); }
+.summary-desc { margin: 0 !important; color: var(--ink) !important; font-size: .95rem !important; max-width: 65ch; }
+.summary-profile { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; padding: .75rem; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
+.summary-profile div { display: grid; gap: .15rem; }
+.summary-profile span { font-size: .75rem; color: var(--muted); }
+.summary-profile strong { font-size: .9rem; }
+.summary-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; }
+.stat-box { padding: .6rem; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; display: grid; gap: .2rem; }
+.stat-box span { font-size: .75rem; color: var(--muted); }
+.stat-box strong { font: 700 1.25rem var(--mono); color: var(--accent); }
+.summary-npc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.npc-card { padding: .7rem; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; display: grid; gap: .3rem; }
+.npc-card header { display: flex; justify-content: space-between; gap: .4rem; font-size: .88rem; }
+.npc-card header span { font: 600 .74rem var(--mono); color: var(--teal); }
+.npc-card p { margin: 0 !important; font-size: .78rem !important; }
+.summary-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.summary-timeline li { display: grid; grid-template-columns: max-content 1fr; gap: .65rem; font-size: .85rem; padding: .35rem 0; border-top: 1px solid var(--line); }
+.summary-timeline small { font: .72rem/1.6 var(--mono); color: var(--muted); }
+.summary-fact { padding: .85rem; background: var(--bg); border-left: 3px solid var(--teal); display: grid; gap: .4rem; }
+.summary-fact p { margin: 0 !important; color: var(--ink) !important; font-size: .86rem !important; }
+.summary-sources a { color: var(--teal); text-decoration: underline; }
+.summary-sep { font-size: .76rem !important; font-style: italic; color: var(--muted) !important; }
+.summary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding-top: .4rem; border-top: 1px solid var(--line); }
+.share-note { font-size: .82rem; color: var(--teal); }
+@media (max-width: 56rem) {
+  .summary-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary-npc-grid { grid-template-columns: minmax(0, 1fr); }
+}

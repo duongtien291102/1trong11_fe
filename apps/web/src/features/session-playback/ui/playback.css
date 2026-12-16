@@ -1,0 +1,8 @@
+.speed { display: inline-flex; flex-wrap: wrap; gap: .27rem; border: 0; padding: 0; margin: 0; }
+.speed label { position: relative; cursor: pointer; }
+.speed input { position: absolute; inset: 0; margin: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.speed span { display: grid; min-height: 2.2rem; min-width: 2.55rem; place-items: center; padding-inline: .55rem; background: var(--card); border: 1px solid var(--line); border-radius: 3px; font-size: .82rem; }
+.speed input:checked + span { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.speed input:focus-visible + span { outline: 3px solid var(--teal); outline-offset: 2px; }
+.fast-badge { display: inline-flex; align-items: center; gap: .25rem; padding: .28rem .55rem; border-radius: 3px; background: var(--accent); color: var(--on-accent); font: 600 .78rem var(--mono); }
+.pause-note { font-size: .82rem; color: var(--muted); padding: .2rem .45rem; border-left: 2px solid var(--teal); }

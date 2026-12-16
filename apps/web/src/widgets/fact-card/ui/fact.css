@@ -1,0 +1,10 @@
+.fact-card { border-left: 3px solid var(--teal); display: grid; gap: .55rem; }
+.fact-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem; }
+.fact-badge { font: 600 .72rem var(--mono); color: var(--teal); background: var(--rail); padding: .16rem .45rem; border-radius: 3px; text-transform: uppercase; letter-spacing: .03em; }
+.fact-country { font: 600 .78rem var(--mono); color: var(--muted); }
+.fact-title { margin: 0; font-size: 1rem; }
+.fact-body { margin: 0; color: var(--ink) !important; font-size: .88rem !important; line-height: 1.55; }
+.fact-meta { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .78rem; color: var(--muted); }
+.fact-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; font-size: .78rem; }
+.fact-sources a { color: var(--teal); text-decoration: underline; text-underline-offset: 2px; }
+.fact-divider { margin: .15rem 0 0 !important; padding-top: .45rem; border-top: 1px dashed var(--line); font-size: .74rem !important; font-style: italic; color: var(--muted); }

@@ -1,0 +1,42 @@
+.comparison-wrap { display: grid; gap: .9rem; }
+.comp-head h2 { margin: 0 0 .25rem; }
+.comp-sub { margin: 0 !important; font-size: .84rem !important; color: var(--muted); }
+.comp-disclaimer { margin: 0; padding: .65rem .8rem; background: var(--bg); border-left: 3px solid var(--accent); font-size: .82rem; color: var(--ink); line-height: 1.5; }
+.agency-note { display: grid; gap: .35rem; font-size: .8rem; color: var(--muted); padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+.agency-note code { font-family: var(--mono); font-size: .75rem; }
+.comp-table-scroll { overflow-x: auto; }
+.comp-table { width: 100%; border-collapse: collapse; font-size: .84rem; min-width: 30rem; }
+.comp-table th, .comp-table td { padding: .5rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.comp-table thead th { font-weight: 650; border-bottom: 2px solid var(--line); }
+.col-country { display: block; }
+.comp-table thead small { font-weight: 400; font-size: .72rem; color: var(--muted); }
+.comp-table tbody th { color: var(--muted); font-weight: 500; }
+.num-cell { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.status-pill { display: inline-block; padding: .15rem .4rem; border-radius: 3px; font: 600 .74rem var(--mono); background: var(--rail); color: var(--ink); }
+.status-deceased, .status-recidivist { background: var(--danger-bg, #fee2e2); color: var(--danger-ink, #991b1b); }
+.status-rehabilitated, .status-exonerated { background: var(--rail); color: var(--teal); }
+.npc-timeline { display: grid; gap: .6rem; padding-top: .3rem; }
+.npc-tabs { display: flex; flex-wrap: wrap; gap: .35rem; }
+.npc-tabs button.active { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.npc-events { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.npc-events li { display: grid; grid-template-columns: max-content 1fr; gap: .65rem; padding: .45rem 0; border-top: 1px solid var(--line); font-size: .84rem; }
+.npc-events small { font: .72rem/1.6 var(--mono); color: var(--muted); }
+.npc-events strong { display: block; font-size: .86rem; }
+.npc-events span { color: var(--muted); }
+.empty-events { color: var(--muted); font-style: italic; grid-template-columns: 1fr !important; }
+
+.parallel-sidebar { display: grid; gap: .65rem; }
+.ps-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .35rem; }
+.ps-head h2 { margin: 0; font-size: 1.05rem; }
+.ps-tag { font: 600 .66rem var(--mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.ps-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.ps-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .48rem .6rem !important; text-align: left; background: var(--bg) !important; border: 1px solid var(--line) !important; }
+.ps-row:hover { border-color: var(--teal) !important; }
+.ps-left { display: grid; gap: .1rem; min-width: 0; }
+.ps-left strong { font-size: .86rem; color: var(--ink); }
+.ps-left small { font: .72rem var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-status { font: 600 .72rem var(--mono); color: var(--teal); white-space: nowrap; }
+.ps-status.status-deceased, .ps-status.status-recidivist { color: var(--danger-ink, #be123c); }
+.ps-foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding-top: .25rem; border-top: 1px solid var(--line); }
+.ps-sync { font-size: .72rem; color: var(--muted); }
+.ps-link { font-size: .76rem !important; padding: .24rem .55rem !important; color: var(--teal) !important; border-color: transparent !important; background: transparent !important; font-weight: 600; }

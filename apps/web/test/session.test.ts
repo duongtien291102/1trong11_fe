@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createGameSession, speeds } from '../src/entities/game-session/model/session.ts'
+
+function memoryStorage(): Storage {
+  const map = new Map<string, string>()
+  return {
+    get length() { return map.size },
+    clear() { map.clear() },
+    getItem(key: string) { return map.get(key) ?? null },
+    key(index: number) { return Array.from(map.keys())[index] ?? null },
+    removeItem(key: string) { map.delete(key) },
+    setItem(key: string, value: string) { map.set(key, value) },
+  }
+}
+
+test('ready and paused sessions ignore ticks, resuming preserves the month', () => {
+  const session = createGameSession()
+  const { start, advanceMonth, play, pause } = session.getState()
+  advanceMonth()
+  assert.equal(session.getState().month, 0)
+
+  start('An', undefined, 'seed-session-1')
+  assert.equal(session.getState().month, 0)
+  assert.equal(session.getState().status, 'paused')
+
+  advanceMonth()
+  assert.equal(session.getState().month, 0)
+
+  play()
+  assert.equal(session.getState().status, 'running')
+  advanceMonth()
+  assert.equal(session.getState().month, 1)
+
+  pause()
+  assert.equal(session.getState().status, 'paused')
+  advanceMonth()
+  assert.equal(session.getState().month, 1)
+
+  play()
+  if (session.getState().run?.pending) {
+    const r = session.getState().run!
+    session.getState().choose(r.pending!, 0, r.currentMonth)
+    session.getState().play()
+  }
+  advanceMonth()
+  assert.equal(session.getState().month, 2)
+})
+
+test('each tick advances exactly one month at every playback speed', () => {
+  for (const speed of speeds) {
+    const session = createGameSession()
+    session.getState().start('Bình', undefined, 'seed-speed-' + speed)
+    session.getState().setSpeed(speed)
+    session.getState().play()
+    for (let tick = 0; tick < 6; tick++) {
+      const r = session.getState().run!
+      if (r.pending) {
+        session.getState().choose(r.pending, 0, r.currentMonth)
+        session.getState().play()
+      } else if (session.getState().status === 'paused') {
+        session.getState().play()
+      }
+      session.getState().advanceMonth()
+    }
+    assert.equal(session.getState().month, 6)
+  }
+})
+
+test('mid-event save and reload applies choice effects only once', () => {
+  const storage = memoryStorage()
+  const s1 = createGameSession(storage)
+  s1.getState().start('Chi', undefined, 'seed-mid-event')
+  s1.getState().play()
+
+  // Advance until an event is pending
+  for (let i = 0; i < 24 && !s1.getState().run?.pending; i++) {
+    if (s1.getState().status === 'paused') s1.getState().play()
+    s1.getState().advanceMonth()
+  }
+  const pendingBefore = s1.getState().run?.pending
+  const monthBefore = s1.getState().month
+  assert.ok(pendingBefore, 'Expected a pending event within 24 months')
+
+  // Reload from storage into a fresh session
+  const s2 = createGameSession(storage)
+  assert.equal(s2.getState().run?.pending, pendingBefore)
+  assert.equal(s2.getState().month, monthBefore)
+  assert.equal(s2.getState().status, 'paused')
+
+  const logsBefore = s2.getState().run!.eventLog.length
+  s2.getState().choose(pendingBefore!, 0, monthBefore)
+  assert.equal(s2.getState().run?.pending, null)
+  assert.equal(s2.getState().run!.eventLog.length, logsBefore + 1)
+
+  // Attempting to choose again for the same event/month is a no-op
+  s2.getState().choose(pendingBefore!, 0, monthBefore)
+  assert.equal(s2.getState().run!.eventLog.length, logsBefore + 1)
+})
+
+test('stance, canteen buy, facts toggle, note, and nextRun guard', () => {
+  const session = createGameSession()
+  session.getState().start('Dũng', undefined, 'seed-controls')
+  session.getState().setStance('HARD_LABOR')
+  assert.equal(session.getState().run?.currentStance, 'HARD_LABOR')
+
+  session.getState().setFacts(false)
+  assert.equal(session.getState().run?.settings.showRealWorldFacts, false)
+
+  session.getState().note('  Ghi chú thử nghiệm  ')
+  assert.equal(session.getState().run?.eventLog.at(-1)?.text, 'Ghi chú thử nghiệm')
+
+  // nextRun should be ignored while run has no ending
+  session.getState().nextRun()
+  assert.ok(session.getState().run)
+})

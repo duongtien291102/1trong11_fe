@@ -1,0 +1,6 @@
+.calendar header { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.calendar header span { font: .73rem var(--mono); color: var(--muted); }
+.calendar ol { display: grid; grid-template-columns: repeat(6,1fr); gap: .3rem; list-style: none; margin: .5rem 0 0; padding: 0; }
+.calendar li { text-align: center; padding: .45rem .1rem; border-radius: 2px; background: var(--rail); color: var(--muted); font: .78rem var(--mono); }
+.calendar li.past { color: var(--teal); box-shadow: inset 0 -2px var(--teal); }
+.calendar li[aria-current] { background: var(--accent); color: var(--on-accent); }

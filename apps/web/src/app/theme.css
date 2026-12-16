@@ -1,0 +1,31 @@
+:root { font: 100%/1.55 'Archivo Variable', system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.game-shell {
+  --bg: #eaf0ed; --card: #f7faf8; --ink: #12252e; --muted: #4d6269; --line: #c3d2ce;
+  --accent: #911c41; --on-accent: #fff; --teal: #106d69; --on-teal: #fff; --rail: #dae4e0;
+  --danger-bg: #fde8ec; --danger-ink: #9f1239; --danger-border: #e11d48;
+  --stat-health: #16a34a; --stat-sanity: #d97706; --stat-rehab: #0d9488; --stat-respect: #be123c;
+  --serif: 'Playfair Display Variable', Georgia, serif; --mono: ui-monospace, Consolas, monospace;
+  min-height: 100svh; background: var(--bg); color: var(--ink);
+}
+.game-shell[data-theme="dark"] {
+  color-scheme: dark; --bg: #0f171a; --card: #152024; --ink: #e7f0ee; --muted: #9eb3b8; --line: #283a41;
+  --accent: #e11d48; --on-accent: #fff; --teal: #2dd4bf; --on-teal: #0b2421; --rail: #1e2d33;
+  --danger-bg: #4c1122; --danger-ink: #fecdd3; --danger-border: #fb7185;
+  --stat-health: #4ade80; --stat-sanity: #fbbf24; --stat-rehab: #2dd4bf; --stat-respect: #f472b6;
+}
+.game-shell[data-font="large"] { font-size: 112%; }
+button, textarea, input { font: inherit; color: inherit; }
+.game-shell button, .game-shell a.button { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: .45rem .75rem; cursor: pointer; font-size: .85rem; color: var(--ink); text-decoration: none; }
+.game-shell button:hover:not(:disabled), .game-shell a.button:hover { border-color: var(--teal); }
+.game-shell :focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.card { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.1rem; }
+.card h2, .card h3 { font: 700 1.12rem/1.35 var(--serif); margin: 0 0 .6rem; }
+.card p { color: var(--muted); font-size: .86rem; margin: .45rem 0; }
+.game-shell .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 650; }
+@media (max-width: 46rem) { .game-shell button, .game-shell a.button, .speed span { min-height: 2.75rem; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

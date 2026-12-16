@@ -1,0 +1,6 @@
+{
+  "US": "Tham số cân bằng gameplay v2.3, không phải xác suất thống kê thực tế. Đặt legalCostMultiplier: 1.5 để phản ánh rào cản chi phí pháp lý.",
+  "VN": "recidivismGameplayChance: 0.25 và sentenceReviewMod: 1.25 là tham số cân bằng gameplay v2.3, không phải tỷ lệ thống kê thực tế.",
+  "SV": "Gameplay đơn giản hóa allowFamilyVisit: false (thực tế là hạn chế nghiêm trọng tùy cơ sở/đối tượng). Giữ nguyên nguyên tắc không thiết kế quốc gia nào thành nơi chắc chắn thất bại (hạ decay về -2/-2 và đặt cooldown 12 tháng cho Lockdown).",
+  "NO": "Hạ sentenceReviewMod xuống 1.05 và recidivismGameplayChance xuống 0.12 để cân bằng nhịp chơi, giúp người chơi trải nghiệm đủ chuỗi sự kiện học nghề và cải tạo."
+}
