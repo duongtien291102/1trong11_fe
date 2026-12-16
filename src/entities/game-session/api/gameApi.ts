@@ -13,6 +13,7 @@ const catalogSchema = z.object({
 export type RemoteCatalog = z.infer<typeof catalogSchema>
 
 const clientIdKey = 'prison_sim_client_id'
+const clientTokenKey = 'prison_sim_client_token'
 
 function apiBase(): string {
   const env = (import.meta as { env?: Record<string, string | undefined> }).env
@@ -31,6 +32,18 @@ export function getClientSaveId(): string {
   }
 }
 
+export function getClientSaveToken(): string {
+  try {
+    const existing = window.localStorage.getItem(clientTokenKey)
+    if (existing && /^[a-zA-Z0-9_-]{16,128}$/.test(existing)) return existing
+    const generated = `${crypto.randomUUID()}-${crypto.randomUUID()}`
+    window.localStorage.setItem(clientTokenKey, generated)
+    return generated
+  } catch {
+    return 't-memory-session-fallback-token'
+  }
+}
+
 export async function fetchCatalog(signal?: AbortSignal): Promise<RemoteCatalog> {
   const response = await fetch(`${apiBase()}/api/catalog`, { signal })
   if (!response.ok) {
@@ -41,7 +54,10 @@ export async function fetchCatalog(signal?: AbortSignal): Promise<RemoteCatalog>
 }
 
 export async function fetchRemoteSave(id: string, signal?: AbortSignal): Promise<unknown | null> {
-  const response = await fetch(`${apiBase()}/api/saves/${encodeURIComponent(id)}`, { signal })
+  const response = await fetch(`${apiBase()}/api/saves/${encodeURIComponent(id)}`, {
+    signal,
+    headers: { 'X-Save-Token': getClientSaveToken() },
+  })
   if (response.status === 404) return null
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response.json()
@@ -51,7 +67,10 @@ export async function pushRemoteSave(id: string, payload: unknown): Promise<bool
   try {
     const response = await fetch(`${apiBase()}/api/saves/${encodeURIComponent(id)}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Save-Token': getClientSaveToken(),
+      },
       body: JSON.stringify(payload),
     })
     return response.ok
