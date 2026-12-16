@@ -1,23 +1,30 @@
 {
-  "name": "game-foundation",
+  "name": "@game/web",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "apps/*"
-  ],
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "dev": "concurrently -k -n api,web \"npm run dev -w @game/api\" \"npm run dev -w @game/web\"",
-    "check:arch": "depcruise --config .dependency-cruiser.cjs apps/web/src apps/api/src",
-    "check": "npm run check:arch && npm test && npm run build",
-    "test": "npm run test --workspaces",
-    "build": "npm run build --workspaces"
+    "dev": "vite",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/playfair-display": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1",
-    "dependency-cruiser": "^17.3.1",
-    "typescript": "~5.9.3"
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0"
   }
 }
