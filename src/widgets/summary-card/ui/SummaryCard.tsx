@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore } from 'zustand'
 import { country, crime, endingLabel, endings, factFor, formatFunds, gameSession, statNames, type Actor } from '../../../entities/game-session'
-import { endingSummaries, exportSummaryPng } from '../model/exportCard'
+import { endingSummaryText, exportSummaryPng } from '../model/exportCard'
 import './summary.css'
 
 function actorStatus(a: Actor): string {
@@ -74,7 +74,7 @@ export function SummaryCard() {
             {endings[run.ending]}
             {variant && <span className="summary-variant"> · {variant}</span>}
           </h2>
-          <p className="summary-desc">{endingSummaries[run.ending]}</p>
+          <p className="summary-desc">{endingSummaryText(run.ending)}</p>
         </div>
         <button type="button" className="primary" onClick={() => gameSession.getState().nextRun()}>
           Chơi lượt mới

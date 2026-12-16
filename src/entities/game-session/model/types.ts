@@ -31,8 +31,13 @@ export interface Special {
 export interface Effects { stats?: Partial<Stats>; flags?: Partial<Flags>; special?: Special }
 export interface Choice { text: string; log: string; dynamicCost?: boolean; effects: Effects }
 export type Clause = Record<string, number | string | boolean | string[]>
+export interface FactItem {
+  id: string; countryId: CountryId; category: FactGroup; text: string
+  referenceDate: string; status: string; sourceIds: string[]; displaySlot: string; collectionStatus: 'DONE' | 'TO_VERIFY'
+}
+export interface EndingItem { id: Ending; title: string; variants: string[]; summary: string }
 export interface GameEvent {
   id: string; phase: Phase | 'ANY'; priority: 'MANDATORY' | 'HIGH' | 'NORMAL'; weight: number
-  oneTime: boolean; cooldownMonths?: number; conditions: {allOf?: Clause[]; anyOf?: Clause[]}
+  oneTime: boolean; cooldownMonths?: number; tags?: string[]; conditions: {allOf?: Clause[]; anyOf?: Clause[]}
   title: string; description: string; choices: Choice[]
 }

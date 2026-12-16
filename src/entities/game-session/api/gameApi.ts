@@ -1,12 +1,38 @@
 import { z } from 'zod'
 
+const factSchema = z.object({
+  id: z.string(),
+  countryId: z.enum(['US', 'VN', 'SV', 'NO']),
+  category: z.enum(['POPULATION', 'PRISON_LIFE', 'REINTEGRATION', 'LEGAL']),
+  text: z.string(),
+  referenceDate: z.string(),
+  status: z.string(),
+  sourceIds: z.array(z.string()),
+  displaySlot: z.string(),
+  collectionStatus: z.literal('DONE'),
+})
+
+const endingSchema = z.object({
+  id: z.enum(['REHABILITATED', 'EXONERATED', 'KINGPIN', 'ESCAPED', 'RECIDIVIST', 'DECEASED']),
+  title: z.string(),
+  variants: z.array(z.string()),
+  summary: z.string(),
+})
+
+const eventSchema = z.object({
+  id: z.string(),
+  tags: z.array(z.string()),
+}).passthrough()
+
 const catalogSchema = z.object({
   version: z.literal('2.3'),
   countries: z.array(z.record(z.string(), z.unknown())).length(4),
   crimes: z.array(z.record(z.string(), z.unknown())).length(30),
-  events: z.array(z.record(z.string(), z.unknown())).length(38),
+  events: z.array(eventSchema).length(38),
   micros: z.array(z.record(z.string(), z.unknown())).length(12),
-  sources: z.array(z.record(z.string(), z.unknown())).length(8),
+  sources: z.array(z.record(z.string(), z.unknown())).length(18),
+  facts: z.array(factSchema).length(32),
+  endings: z.array(endingSchema).length(6),
   policy: z.record(z.string(), z.unknown()),
 })
 

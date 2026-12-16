@@ -1,4 +1,4 @@
-import { country, events, eventTags } from './catalog.ts'
+import { country, events } from './catalog.ts'
 import { random, weighted } from './random.ts'
 import { assess, changeStats, clamp, increaseSentence, phaseOf, reduceSentence, strike } from './rules.ts'
 import type { Actor, Choice, Clause, CountryId, GameEvent, Stance } from './types.ts'
@@ -46,13 +46,13 @@ export function selectEvent(a: Actor, stance: Stance, month: number, npc: boolea
   let choices = pool.filter(e => e.priority !== 'MANDATORY')
   if (npc && a.status === 'IN_PRISON') {
     if (a.served % 12) return
-    choices = choices.filter(e => tuning.specificEvents.includes(e.id) && !eventTags[e.id]?.some(t => tuning.avoidEventTags.includes(t)))
-    const preferred = choices.filter(e => eventTags[e.id]?.some(t => tuning.preferredEventTags.includes(t)))
+    choices = choices.filter(e => tuning.specificEvents.includes(e.id) && !(e.tags ?? []).some(t => tuning.avoidEventTags.includes(t)))
+    const preferred = choices.filter(e => (e.tags ?? []).some(t => tuning.preferredEventTags.includes(t)))
     if (preferred.length) choices = preferred
   } else if (random(a) >= (a.status === 'RELEASED' ? .25 : .22)) return
   if (!choices.length) return
   return weighted(choices,e => {
-    if (!eventTags[e.id]?.includes('VIOLENCE')) return e.weight
+    if (!(e.tags ?? []).includes('VIOLENCE')) return e.weight
     return e.weight * (stance === 'LAY_LOW' ? .5 : 1) * tuning.violenceRate
   },a)
 }
@@ -61,7 +61,7 @@ export function resolveChoice(a: Actor, e: GameEvent, choice: Choice, month: num
   const stats = { ...effects.stats }
   if (choice.dynamicCost && stats.funds && stats.funds < 0) stats.funds = -choiceActualCost(choice, a.countryId)
   const peace = a.stats.respect >= 60 && a.stats.rehab >= 60
-  if (stats.health && stats.health < 0 && eventTags[e.id]?.includes('VIOLENCE')) {
+  if (stats.health && stats.health < 0 && (e.tags ?? []).includes('VIOLENCE')) {
     if (peace) stats.health *= .5
     if (e.id === 'EVT_RIOT_01' && a.stats.respect >= 60) stats.health *= .5
   }

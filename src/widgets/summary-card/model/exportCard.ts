@@ -1,12 +1,7 @@
-import { country, crime, endingLabel, endings, factFor, formatFunds, statNames, type Ending, type Run } from '../../../entities/game-session'
+import { country, crime, endingById, endingLabel, endings, factFor, formatFunds, statNames, type Ending, type Run } from '../../../entities/game-session'
 
-const endingSummaries: Record<Ending, string> = {
-  REHABILITATED: 'Vượt qua rào cản mặc cảm, tái hòa nhập xã hội sau 36 tháng mãn hạn mà không tái phạm.',
-  EXONERATED: 'Bản án oan sai được hủy bỏ sau quá trình kháng cáo/tái thẩm; danh dự và tự do được khôi phục.',
-  KINGPIN: 'Thống trị thế giới ngầm sau song sắt tại trại giam, biến buồng giam thành đế chế quyền lực.',
-  ESCAPED: 'Trốn thoát khỏi hệ thống an ninh trại giam, sống ẩn danh ngoài vòng pháp luật.',
-  RECIDIVIST: 'Không vượt qua được định kiến và áp lực mưu sinh hậu mãn hạn, tái phạm và quay lại trại giam.',
-  DECEASED: 'Sức khỏe suy kiệt đến mức 0 do bệnh tật, lao động kiệt sức hoặc bạo lực trong trại giam.',
+export function endingSummaryText(ending: Ending): string {
+  return endingById(ending)?.summary ?? ''
 }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number, maxLines = 4): number {
@@ -73,7 +68,7 @@ export async function exportSummaryPng(run: Run, format: 'mobile' | 'desktop'): 
 
   ctx.fillStyle = '#4d6269'
   ctx.font = '24px system-ui, sans-serif'
-  const summaryEnd = wrapText(ctx, endingSummaries[run.ending], pad, 206, width - pad * 2, 34, 2)
+  const summaryEnd = wrapText(ctx, endingSummaryText(run.ending), pad, 206, width - pad * 2, 34, 2)
 
   // Player info box
   const infoY = summaryEnd + 18
@@ -147,5 +142,3 @@ export async function exportSummaryPng(run: Run, format: 'mobile' | 'desktop'): 
 
   return new Promise(resolve => canvas.toBlob(blob => resolve(blob), 'image/png'))
 }
-
-export { endingSummaries }

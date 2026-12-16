@@ -4,8 +4,10 @@ import {
   countries,
   country,
   crimes,
+  endingsList,
   eventById,
   events,
+  facts,
   micros,
   policy,
   sources,
@@ -37,8 +39,12 @@ test('canonical v2.3 catalog integrity', () => {
   assert.equal(crimes.reduce((s, c) => s + c.spawnWeight, 0), 100)
   assert.ok(crimes.every(c => c.sentenceMonths.min >= 60))
   assert.equal(events.length, 38)
+  assert.ok(events.every(e => Array.isArray(e.tags)))
   assert.equal(micros.length, 12)
-  assert.equal(sources.length, 8)
+  assert.equal(sources.length, 18)
+  assert.equal(facts.length, 32)
+  assert.ok(facts.every(f => f.collectionStatus === 'DONE'))
+  assert.equal(endingsList.length, 6)
 
   const sourceIds = new Set(sources.map(s => s.id))
   const eventIds = new Set(events.map(e => e.id))

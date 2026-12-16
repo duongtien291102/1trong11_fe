@@ -6,13 +6,15 @@ export {
   crimes,
   events,
   eventById,
+  facts,
   micros,
   sources,
-  eventTags,
   statNames,
   stanceNames,
   purchases,
   endings,
+  endingsList,
+  endingById,
   comparisonNotice,
 } from './model/catalog'
 export { purchaseAllowed, phaseOf, clamp } from './model/rules'
