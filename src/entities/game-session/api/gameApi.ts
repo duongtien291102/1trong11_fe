@@ -1,0 +1,61 @@
+import { z } from 'zod'
+
+const catalogSchema = z.object({
+  version: z.literal('2.3'),
+  countries: z.array(z.record(z.string(), z.unknown())).length(4),
+  crimes: z.array(z.record(z.string(), z.unknown())).length(30),
+  events: z.array(z.record(z.string(), z.unknown())).length(38),
+  micros: z.array(z.record(z.string(), z.unknown())).length(12),
+  sources: z.array(z.record(z.string(), z.unknown())).length(8),
+  policy: z.record(z.string(), z.unknown()),
+})
+
+export type RemoteCatalog = z.infer<typeof catalogSchema>
+
+const clientIdKey = 'prison_sim_client_id'
+
+function apiBase(): string {
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env
+  return (env?.VITE_API_URL ?? '').replace(/\/$/, '')
+}
+
+export function getClientSaveId(): string {
+  try {
+    const existing = window.localStorage.getItem(clientIdKey)
+    if (existing && /^[a-zA-Z0-9_-]{4,64}$/.test(existing)) return existing
+    const generated = `u-${crypto.randomUUID()}`
+    window.localStorage.setItem(clientIdKey, generated)
+    return generated
+  } catch {
+    return 'u-memory-session'
+  }
+}
+
+export async function fetchCatalog(signal?: AbortSignal): Promise<RemoteCatalog> {
+  const response = await fetch(`${apiBase()}/api/catalog`, { signal })
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  const raw: unknown = await response.json()
+  return catalogSchema.parse(raw)
+}
+
+export async function fetchRemoteSave(id: string, signal?: AbortSignal): Promise<unknown | null> {
+  const response = await fetch(`${apiBase()}/api/saves/${encodeURIComponent(id)}`, { signal })
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
+export async function pushRemoteSave(id: string, payload: unknown): Promise<boolean> {
+  try {
+    const response = await fetch(`${apiBase()}/api/saves/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    return response.ok
+  } catch {
+    return false
+  }
+}

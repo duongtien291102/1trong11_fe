@@ -10,6 +10,23 @@ export { crimes, micros, sources, policy }
 export const countries = rawCountries
 export const ids = countries.map(c => c.id as CountryId)
 export const events = rawEvents as GameEvent[]
+
+export function hydrateCatalog(data: {
+  countries: unknown[]
+  crimes: unknown[]
+  events: unknown[]
+  micros: unknown[]
+  sources: unknown[]
+  policy: Record<string, unknown>
+}) {
+  countries.splice(0, countries.length, ...(data.countries as typeof countries))
+  crimes.splice(0, crimes.length, ...(data.crimes as typeof crimes))
+  events.splice(0, events.length, ...(data.events as GameEvent[]))
+  micros.splice(0, micros.length, ...(data.micros as typeof micros))
+  sources.splice(0, sources.length, ...(data.sources as typeof sources))
+  Object.assign(policy, data.policy)
+  ids.splice(0, ids.length, ...countries.map(c => c.id as CountryId))
+}
 export function country(id: string) { return countries.find(c => c.id === id)! }
 export function crime(id: string) { return crimes.find(c => c.id === id)! }
 export function eventById(id: string) { return events.find(e => e.id === id)! }

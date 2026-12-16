@@ -99,6 +99,7 @@
 
 .warning-banner { display: flex; align-items: center; gap: .55rem; padding: .6rem .8rem; background: var(--danger-bg); color: var(--danger-ink); border: 1px solid var(--danger-border); border-radius: 4px; font-size: .85rem; }
 .save-error { margin: .8rem clamp(1rem,1.55vw,2rem) 0; padding: .65rem .9rem; background: var(--danger-bg); color: var(--danger-ink); border: 1px solid var(--danger-border); border-radius: 4px; font-size: .86rem; }
+.api-banner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; padding: .5rem clamp(1rem,1.55vw,2rem); background: var(--rail); border-bottom: 1px solid var(--line); font-size: .82rem; color: var(--ink); }
 .ending-wrap { max-width: 72rem; margin: 0 auto; padding: 1.25rem clamp(1rem,1.55vw,2rem); }
 
 .crime-sub { margin: .15rem 0 0 !important; font-size: .8rem !important; color: var(--muted); }
