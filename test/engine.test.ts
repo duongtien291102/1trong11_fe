@@ -43,7 +43,7 @@ test('canonical v2.4-draft catalog integrity', () => {
   assert.ok(events.every(e => Array.isArray(e.tags)))
   assert.equal(micros.length, 12)
   assert.equal(sources.length, 18)
-  assert.equal(facts.length, 32)
+  assert.equal(facts.length, 48)
   assert.ok(facts.every(f => f.collectionStatus === 'DONE'))
   assert.equal(endingsList.length, 6)
 

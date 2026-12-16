@@ -31,7 +31,7 @@ const catalogSchema = z.object({
   events: z.array(eventSchema).length(49),
   micros: z.array(z.record(z.string(), z.unknown())).length(12),
   sources: z.array(z.record(z.string(), z.unknown())).length(18),
-  facts: z.array(factSchema).length(32),
+  facts: z.array(factSchema).length(48),
   endings: z.array(endingSchema).length(6),
   policy: z.record(z.string(), z.unknown()),
 })
