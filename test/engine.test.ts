@@ -16,9 +16,9 @@ import { advance, autoSpeed, choose, endingLabel, isPeacemaker, resolveNpcPolicy
 import { formatFunds } from '../src/entities/game-session/model/currency.ts'
 import { choiceActualCost, resolveChoice, selectEvent } from '../src/entities/game-session/model/events.ts'
 import { flattenCountry } from '../src/entities/game-session/model/normalize.ts'
-import { assess, changeStats, increaseSentence, outsideMonth, prisonMonth, purchase, reduceSentence, strike } from '../src/entities/game-session/model/rules.ts'
+import { assess, changeStats, defaultArchetypeScores, getDominantArchetype, increaseSentence, outsideMonth, prisonMonth, purchase, reduceSentence, strike } from '../src/entities/game-session/model/rules.ts'
 import { defaultMeta, spawn } from '../src/entities/game-session/model/spawn.ts'
-import { migrateSaveGame } from '../src/entities/game-session/model/storage.ts'
+import { migrateSaveGame, migrateSaveGame_v2_3_to_v2_4, saveKey } from '../src/entities/game-session/model/storage.ts'
 import type { GameEvent } from '../src/entities/game-session/model/types.ts'
 
 function memoryStorage(): Storage {
@@ -33,12 +33,13 @@ function memoryStorage(): Storage {
   }
 }
 
-test('canonical v2.3 catalog integrity', () => {
+test('canonical v2.4-draft catalog integrity', () => {
   assert.equal(countries.length, 4)
   assert.equal(crimes.length, 30)
   assert.equal(crimes.reduce((s, c) => s + c.spawnWeight, 0), 100)
   assert.ok(crimes.every(c => c.sentenceMonths.min >= 60))
-  assert.equal(events.length, 38)
+  assert.equal(events.length, 49)
+  assert.equal(eventById('EVT_INIT_01'), undefined)
   assert.ok(events.every(e => Array.isArray(e.tags)))
   assert.equal(micros.length, 12)
   assert.equal(sources.length, 18)
@@ -198,7 +199,7 @@ test('escape failure applies -40 health, +2 strikes, 14 total solitary months, +
 test('MANDATORY event selection is deterministic by weight then declaration order', () => {
   const run = spawn('mand-seed', { isFirstRun: false, hasCompletedRun: true, unlockedCountries: ['US', 'VN', 'SV', 'NO'] }, 'US')
   const p = run.player
-  p.served = 1
+  p.served = 4
   p.stats.health = 10 // triggers EVT_EMERGENCY_01 (weight 100, MANDATORY)
   p.stats.sanity = 10 // triggers EVT_SANITY_01 (weight 100, MANDATORY) — declared before EVT_EMERGENCY_01 in events.json!
   const rngBefore = p.rng
@@ -314,7 +315,7 @@ test('migrateSaveGame upgrades v2.1/v2.2 with wrapper and preserves corrupted sa
 
   const res = migrateSaveGame(JSON.stringify(v21Payload), storage)
   assert.equal(res.success, true)
-  assert.equal(res.data?.version, '2.3')
+  assert.equal(res.data?.version, '2.4-draft')
   assert.equal(storage.getItem('prison_sim_save_backup_2.1_old'), null)
 
   // Corrupted payload returns success: false and does not throw
@@ -362,4 +363,89 @@ test('formatFunds converts to local currency with VND equivalent', () => {
   assert.equal(formatFunds(-15, 'NO'), '−165 NOK (~375.000 ₫)')
   assert.equal(formatFunds(-15, 'VN'), '−375.000 ₫')
   assert.equal(formatFunds(100, 'VN'), '2.500.000 ₫')
+})
+
+test('v2.4-draft 3-stage cell events respect cumulative negative ceiling per country', () => {
+  for (const cid of ['US', 'VN', 'SV', 'NO'] as const) {
+    const stages = [eventById(`EVT_CELL_${cid}_01`), eventById(`EVT_CELL_${cid}_02`), eventById(`EVT_CELL_${cid}_03`)]
+    let minHealth = 0
+    let minFunds = 0
+    let minSanity = 0
+    let minRespect = 0
+    for (const ev of stages) {
+      assert.ok(ev, `Missing cell event for ${cid}`)
+      minHealth += Math.min(0, ...ev.choices.map(c => c.effects.stats?.health ?? 0))
+      minFunds += Math.min(0, ...ev.choices.map(c => c.effects.stats?.funds ?? 0))
+      minSanity += Math.min(0, ...ev.choices.map(c => c.effects.stats?.sanity ?? 0))
+      minRespect += Math.min(0, ...ev.choices.map(c => c.effects.stats?.respect ?? 0))
+    }
+    assert.ok(minHealth >= -30, `${cid} minHealth=${minHealth}`)
+    assert.ok(minFunds >= -60, `${cid} minFunds=${minFunds}`)
+    assert.ok(minSanity >= -15, `${cid} minSanity=${minSanity}`)
+    assert.ok(minRespect >= -15, `${cid} minRespect=${minRespect}`)
+  }
+})
+
+test('getDominantArchetype enforces threshold >= 2 and fixed tie-break order', () => {
+  assert.equal(getDominantArchetype(defaultArchetypeScores()), null)
+  assert.equal(getDominantArchetype({ DISCIPLINED: 1, PRAGMATIC_SURVIVOR: 1, DEFIANT: 1, CALCULATING: 1 }), null)
+  assert.equal(getDominantArchetype({ DISCIPLINED: 0, PRAGMATIC_SURVIVOR: 0, DEFIANT: 0, CALCULATING: 2 }), 'CALCULATING')
+  assert.equal(getDominantArchetype({ DISCIPLINED: 2, PRAGMATIC_SURVIVOR: 2, DEFIANT: 2, CALCULATING: 2 }), 'DISCIPLINED')
+  assert.equal(getDominantArchetype({ DISCIPLINED: 1, PRAGMATIC_SURVIVOR: 3, DEFIANT: 3, CALCULATING: 3 }), 'PRAGMATIC_SURVIVOR')
+  assert.equal(getDominantArchetype({ DISCIPLINED: 0, PRAGMATIC_SURVIVOR: 1, DEFIANT: 2, CALCULATING: 2 }), 'DEFIANT')
+})
+
+test('resolveChoice updates archetypeScores (clamped >= 0) and uses logByArchetype when dominant exists', () => {
+  const run = spawn('arch-log-seed', { isFirstRun: false, hasCompletedRun: true, unlockedCountries: ['US', 'VN', 'SV', 'NO'] }, 'US')
+  const p = run.player
+  const ev1 = eventById('EVT_CELL_US_01')
+  const msg1 = resolveChoice(p, ev1, ev1.choices[1]!, 1) // DEFIANT +2 -> becomes dominant DEFIANT
+  assert.equal(p.archetypeScores.DEFIANT, 2)
+  assert.equal(msg1, ev1.choices[1]!.logByArchetype!.DEFIANT)
+
+  // Negative delta clamps at 0
+  resolveChoice(p, {
+    ...ev1,
+    choices: [{ text: 't', log: 'fallback', archetypeDelta: { CALCULATING: -5 }, effects: {} }],
+  }, { text: 't', log: 'fallback', archetypeDelta: { CALCULATING: -5 }, effects: {} }, 1)
+  assert.equal(p.archetypeScores.CALCULATING, 0)
+})
+
+test('Month 1/2/3 cell event priority vs critical MANDATORY events', () => {
+  const run = spawn('cell-prio-seed', { isFirstRun: false, hasCompletedRun: true, unlockedCountries: ['US', 'VN', 'SV', 'NO'] }, 'US')
+  const p = run.player
+  p.stats.sanity = 10 // qualifies EVT_SANITY_01 (weight 100)
+
+  p.served = 1
+  assert.equal(selectEvent(p, 'LAY_LOW', 1, false)?.id, 'EVT_CELL_US_01') // weight 110 > 100
+
+  p.served = 2
+  assert.equal(selectEvent(p, 'LAY_LOW', 2, false)?.id, 'EVT_CELL_US_02') // weight 100 == 100, declared before EVT_SANITY_01
+
+  p.served = 3
+  assert.equal(selectEvent(p, 'LAY_LOW', 3, false)?.id, 'EVT_SANITY_01') // weight 100 > 90 (EVT_CELL_US_03)
+})
+
+test('migrateSaveGame_v2_3_to_v2_4 initializes archetypeScores, cleans old backups, and preserves invalid save', () => {
+  const storage = memoryStorage()
+  storage.setItem('prison_sim_save_backup_2.1_111', 'old-backup')
+  const run23 = {
+    ...spawn('mig24-seed', defaultMeta(), 'VN'),
+    version: '2.3',
+  }
+  delete (run23.player as unknown as Record<string, unknown>).archetypeScores
+  run23.npcs.forEach(n => delete (n as unknown as Record<string, unknown>).archetypeScores)
+  run23.comparison.forEach(c => delete (c as unknown as Record<string, unknown>).archetypeScores)
+
+  const res = migrateSaveGame_v2_3_to_v2_4(JSON.stringify(run23), storage)
+  assert.equal(res.success, true)
+  assert.equal(res.data?.version, '2.4-draft')
+  assert.deepEqual(res.data?.player.archetypeScores, defaultArchetypeScores())
+  assert.ok(storage.getItem(saveKey))
+  assert.equal(storage.getItem('prison_sim_save_backup_2.1_111'), null)
+
+  storage.setItem('prison_sim_save_v2_3', '{broken')
+  const bad = migrateSaveGame_v2_3_to_v2_4('{broken', storage)
+  assert.equal(bad.success, false)
+  assert.equal(storage.getItem('prison_sim_save_v2_3'), '{broken')
 })

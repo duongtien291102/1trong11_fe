@@ -6,7 +6,7 @@ import rawFacts from '../data/facts.json' with { type: 'json' }
 import micros from '../data/micro_events.json' with { type: 'json' }
 import sources from '../data/sources.json' with { type: 'json' }
 import policy from '../data/config/npc-policy.json' with { type: 'json' }
-import type { CountryId, Ending, EndingItem, FactItem, GameEvent, Purchase, Stance, Stats } from './types.ts'
+import type { Archetype, CountryId, Ending, EndingItem, FactItem, GameEvent, Purchase, Stance, Stats } from './types.ts'
 
 export { crimes, micros, sources, policy }
 export const countries = rawCountries
@@ -29,6 +29,12 @@ export const purchases: Record<Purchase,{ name: string; cost: number }> = {
 export const endings: Record<Ending,string> = {
   REHABILITATED: 'Hoàn lương', EXONERATED: 'Được minh oan', KINGPIN: 'Ông trùm trong song sắt',
   ESCAPED: 'Kẻ đào tẩu', RECIDIVIST: 'Tái phạm', DECEASED: 'Qua đời',
+}
+export const archetypeLabels: Record<Archetype, string> = {
+  DISCIPLINED: 'Kỷ luật & Nề nếp',
+  PRAGMATIC_SURVIVOR: 'Thực dụng & Thận trọng',
+  DEFIANT: 'Cứng rắn & Phản kháng',
+  CALCULATING: 'Tính toán & Mưu lược',
 }
 
 export function hydrateCatalog(data: {

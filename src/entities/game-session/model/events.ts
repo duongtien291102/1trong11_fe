@@ -1,6 +1,6 @@
 import { country, events } from './catalog.ts'
 import { random, weighted } from './random.ts'
-import { assess, changeStats, clamp, increaseSentence, phaseOf, reduceSentence, strike } from './rules.ts'
+import { ARCHETYPE_TIE_BREAK_ORDER, assess, changeStats, clamp, getDominantArchetype, increaseSentence, phaseOf, reduceSentence, strike } from './rules.ts'
 import type { Actor, Choice, Clause, CountryId, GameEvent, Stance } from './types.ts'
 
 export function choiceActualCost(choice: Choice, countryId: CountryId): number {
@@ -73,7 +73,16 @@ export function resolveChoice(a: Actor, e: GameEvent, choice: Choice, month: num
   if (flags?.isWrongful !== undefined) a.flags.isWrongful = flags.isWrongful
   if (flags?.strikes) strike(a,flags.strikes)
   if (flags?.solitaryMonths) a.flags.solitaryMonths += flags.solitaryMonths
-  let text = choice.log
+  if (choice.archetypeDelta) {
+    for (const key of ARCHETYPE_TIE_BREAK_ORDER) {
+      const delta = choice.archetypeDelta[key]
+      if (delta !== undefined) {
+        a.archetypeScores[key] = Math.max(0, (a.archetypeScores[key] ?? 0) + delta)
+      }
+    }
+  }
+  const dominant = getDominantArchetype(a.archetypeScores)
+  let text = (dominant && choice.logByArchetype?.[dominant]) ? choice.logByArchetype[dominant]! : choice.log
   const special = effects.special
   if (special?.triggerRecidivism) a.status = 'RECIDIVIST'
   if (special?.wrongfulExonerateChance && a.flags.isWrongful && random(a) < special.wrongfulExonerateChance) {

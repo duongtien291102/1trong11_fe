@@ -2,10 +2,10 @@ import { z } from 'zod'
 import { crime, eventById, ids } from './catalog.ts'
 import { seedValue } from './random.ts'
 import { defaultMeta } from './spawn.ts'
-import { phaseOf } from './rules.ts'
+import { defaultArchetypeScores, phaseOf } from './rules.ts'
 import type { Actor, Meta, Run } from './types.ts'
 
-export const saveKey = 'prison_sim_save_v2_3'
+export const saveKey = 'prison_sim_save_v2_4'
 export const metaKey = 'prison_sim_meta_v2_3'
 const integer = z.number().int().nonnegative()
 const id = z.enum(['US','VN','SV','NO'])
@@ -17,14 +17,21 @@ const entry = z.object({month:integer,title:z.string(),text:z.string(),kind:z.en
 const status = z.union([ending,z.enum(['RELEASED','IN_PRISON'])])
 const metaSchema = z.object({isFirstRun:z.boolean(),hasCompletedRun:z.boolean(),unlockedCountries:z.array(id)})
 const schedule = z.record(z.string(),integer)
+const archetypeScoresSchema = z.object({
+  DISCIPLINED: integer,
+  PRAGMATIC_SURVIVOR: integer,
+  DEFIANT: integer,
+  CALCULATING: integer,
+})
 const actor = z.object({
   countryId:id,id:z.string(),name:z.string(),crimeId:z.string().refine(k => Boolean(crime(k))),stats,flags,status,
   served:integer,postMonth:integer,sentenceTotal:integer.positive(),sentenceRemaining:integer,totalReductionsCount:integer,
   totalReductionRatio:z.number(),reducedMonths:integer,cleanMonths:integer,debtMonths:integer,lawyerBonus:z.number(),
   spentMonth:z.number().int(),majorEvents:z.array(entry),recentEventCooldowns:schedule,rng:integer.max(0xffffffff),
+  archetypeScores:archetypeScoresSchema,
 })
 const runSchema = z.object({
-  version:z.literal('2.3'),seed:z.string(),meta:metaSchema,settings:z.object({showRealWorldFacts:z.boolean()}),
+  version:z.literal('2.4-draft'),seed:z.string(),meta:metaSchema,settings:z.object({showRealWorldFacts:z.boolean()}),
   player:actor,npcs:z.array(actor).length(3),currentMonth:integer,currentStance:z.enum(['HARD_LABOR','TRAIN_STUDY','SOCIALIZE','LAY_LOW']),
   phase:z.enum(['EARLY','MID','LATE','POST_RELEASE']),comparison:z.array(actor).length(4),comparisonMonth:integer,
   pending:z.string().refine(k => Boolean(eventById(k))).nullable(),ending:ending.nullable(),eventLog:z.array(entry),microEventLog:z.array(entry),pauseReason:z.string(),
@@ -33,6 +40,7 @@ const legacyActor = z.object({
   id:z.string(), name:z.string().optional(),countryId:id,crimeId:z.string().refine(k => Boolean(crime(k))),stats,
   flags:flags.optional(),sentenceTotal:integer.positive().optional(),sentenceRemaining:integer.optional(),
   totalReductionRatio:z.number().optional(), totalReductionsCount:integer.optional(),status,majorEvents:z.array(z.object({month:integer,title:z.string(),outcome:z.string().optional(),text:z.string().optional()})).optional(),
+  archetypeScores:archetypeScoresSchema.optional(),
 })
 const legacy = z.object({
   seed:z.string(),currentMonth:integer,player:legacyActor,npcs:z.array(legacyActor).length(3),
@@ -57,19 +65,38 @@ function upgrade(payload: unknown): Run {
       cleanMonths:0,debtMonths:0,lawyerBonus:0,spentMonth:-1,recentEventCooldowns:value === old.player ? old.recentEventCooldowns : {},
       majorEvents:(value.majorEvents ?? []).map(e => ({ month:e.month,title:e.title,text:e.text ?? e.outcome ?? '' })),
       rng:seedValue(old.seed + ':' + value.countryId + ':' + old.currentMonth),
+      archetypeScores:value.archetypeScores ?? defaultArchetypeScores(),
     }
   }
   const player = restore(old.player)
   const npcs = old.npcs.map(restore)
   const meta = {isFirstRun:old.meta?.isFirstRun ?? old.isFirstRun ?? false,hasCompletedRun:old.meta?.hasCompletedRun ?? false,unlockedCountries:old.meta?.unlockedCountries ?? []}
-  return { seed:old.seed,version:'2.3',meta,player,npcs,settings:{showRealWorldFacts:old.settings?.showRealWorldFacts ?? true},
+  return { seed:old.seed,version:'2.4-draft',meta,player,npcs,settings:{showRealWorldFacts:old.settings?.showRealWorldFacts ?? true},
     currentMonth:old.currentMonth,currentStance:old.currentStance,phase:old.phase ?? phaseOf(player),pending:null,
     ending:player.status === 'IN_PRISON' || player.status === 'RELEASED' ? null : player.status,
     comparison:structuredClone([player,...npcs]),comparisonMonth:old.currentMonth,eventLog:old.eventLog,
     microEventLog:old.microEventLog.map(e=>({...e,title:'Chuyện trong tháng'})),pauseReason:'Đã khôi phục tiến trình từ save cũ.' }
 }
 
-export function migrateSaveGame(
+function writeMigrationBackup(storage: Storage | undefined, rawVersion: string, rawSerializedSave: string, wrapped: boolean, outer: Record<string, unknown>, run: Run) {
+  if (!storage) return
+  const keysToRemove: string[] = []
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i)
+    if (k && k.startsWith('prison_sim_save_backup_')) keysToRemove.push(k)
+  }
+  keysToRemove.forEach(k => storage.removeItem(k))
+  storage.setItem(`prison_sim_save_backup_${rawVersion}_${Date.now()}`, rawSerializedSave)
+  storage.setItem(saveKey, JSON.stringify(wrapped ? { ...outer, state: run } : run))
+}
+
+function attachArchetypeScores(rawActor: unknown): unknown {
+  if (!rawActor || typeof rawActor !== 'object') return rawActor
+  const record = rawActor as Record<string, unknown>
+  return record.archetypeScores ? record : { ...record, archetypeScores: defaultArchetypeScores() }
+}
+
+export function migrateSaveGame_v2_3_to_v2_4(
   rawSerializedSave: string,
   storage: Storage | undefined = typeof window !== 'undefined' ? window.localStorage : undefined
 ): { success: boolean; data?: Run; speed?: 1 | 4 | 16; error?: string } {
@@ -85,11 +112,27 @@ export function migrateSaveGame(
     const rawVersion = payload.version
     const speed = payload.speed === 4 || payload.speed === 16 ? (payload.speed as 4 | 16) : (1 as const)
 
-    if (rawVersion === '2.3' && ('pending' in payload || 'comparison' in payload)) {
+    if (rawVersion === '2.4-draft') {
       const run = runSchema.parse(payload)
       if (new Set([run.player, ...run.npcs].map(a => a.countryId)).size !== 4) {
         return { success: false, error: 'Các quốc gia đối chứng bị trùng.' }
       }
+      return { success: true, data: run, speed }
+    }
+
+    if (rawVersion === '2.3' && ('pending' in payload || 'comparison' in payload)) {
+      const candidate = {
+        ...payload,
+        version: '2.4-draft',
+        player: attachArchetypeScores(payload.player),
+        npcs: Array.isArray(payload.npcs) ? payload.npcs.map(attachArchetypeScores) : payload.npcs,
+        comparison: Array.isArray(payload.comparison) ? payload.comparison.map(attachArchetypeScores) : payload.comparison,
+      }
+      const run = runSchema.parse(candidate)
+      if (new Set([run.player, ...run.npcs].map(a => a.countryId)).size !== 4) {
+        return { success: false, error: 'Các quốc gia đối chứng bị trùng.' }
+      }
+      writeMigrationBackup(storage, rawVersion, rawSerializedSave, wrapped, outer as Record<string, unknown>, run)
       return { success: true, data: run, speed }
     }
 
@@ -98,16 +141,7 @@ export function migrateSaveGame(
       if (new Set([run.player, ...run.npcs].map(a => a.countryId)).size !== 4) {
         return { success: false, error: 'Các quốc gia đối chứng bị trùng.' }
       }
-      if (storage) {
-        const keysToRemove: string[] = []
-        for (let i = 0; i < storage.length; i++) {
-          const k = storage.key(i)
-          if (k && k.startsWith('prison_sim_save_backup_')) keysToRemove.push(k)
-        }
-        keysToRemove.forEach(k => storage.removeItem(k))
-        storage.setItem(`prison_sim_save_backup_${rawVersion}_${Date.now()}`, rawSerializedSave)
-        storage.setItem(saveKey, JSON.stringify(wrapped ? { ...outer, state: run } : run))
-      }
+      writeMigrationBackup(storage, rawVersion, rawSerializedSave, wrapped, outer as Record<string, unknown>, run)
       return { success: true, data: run, speed }
     }
 
@@ -117,12 +151,19 @@ export function migrateSaveGame(
   }
 }
 
+export function migrateSaveGame(
+  rawSerializedSave: string,
+  storage: Storage | undefined = typeof window !== 'undefined' ? window.localStorage : undefined
+): { success: boolean; data?: Run; speed?: 1 | 4 | 16; error?: string } {
+  return migrateSaveGame_v2_3_to_v2_4(rawSerializedSave, storage)
+}
+
 export function loadSession(storage?: Storage) {
   let meta: Meta = defaultMeta()
   try {
     const metaRaw = storage?.getItem(metaKey)
     if (metaRaw) meta = metaSchema.parse(JSON.parse(metaRaw))
-    for (const key of [saveKey,'prison_sim_save_v2_2','prison_sim_save_v2_1']) {
+    for (const key of [saveKey,'prison_sim_save_v2_3','prison_sim_save_v2_2','prison_sim_save_v2_1']) {
       const raw = storage?.getItem(key)
       if (!raw) continue
       const restored = migrateSaveGame(raw,storage)

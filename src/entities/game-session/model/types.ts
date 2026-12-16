@@ -4,6 +4,8 @@ export type Purchase = 'medicine' | 'letter' | 'lawyer' | 'discipline'
 export type Phase = 'EARLY' | 'MID' | 'LATE' | 'POST_RELEASE'
 export type Ending = 'REHABILITATED' | 'EXONERATED' | 'KINGPIN' | 'ESCAPED' | 'RECIDIVIST' | 'DECEASED'
 export type FactGroup = 'POPULATION' | 'PRISON_LIFE' | 'REINTEGRATION' | 'LEGAL'
+export type Archetype = 'DISCIPLINED' | 'PRAGMATIC_SURVIVOR' | 'DEFIANT' | 'CALCULATING'
+export type ArchetypeScores = Record<Archetype, number>
 export interface Stats { health: number; sanity: number; rehab: number; respect: number; funds: number }
 export interface Flags { gangTier: number; familySupport: number; strikes: number; solitaryMonths: number; isSnitch: boolean; isWrongful: boolean }
 export interface Entry { month: number; title: string; text: string; kind?: 'fact' | 'note'; eventId?: string }
@@ -14,10 +16,11 @@ export interface Actor {
   totalReductionsCount: number; totalReductionRatio: number; reducedMonths: number
   cleanMonths: number; debtMonths: number; lawyerBonus: number; spentMonth: number
   recentEventCooldowns: Record<string, number>; majorEvents: Entry[]; rng: number
+  archetypeScores: ArchetypeScores
 }
 export interface Meta { isFirstRun: boolean; hasCompletedRun: boolean; unlockedCountries: CountryId[] }
 export interface Run {
-  version: '2.3'; seed: string; meta: Meta; settings: { showRealWorldFacts: boolean }
+  version: '2.4-draft'; seed: string; meta: Meta; settings: { showRealWorldFacts: boolean }
   currentMonth: number; currentStance: Stance; phase: Phase; player: Actor; npcs: Actor[]
   comparison: Actor[]; comparisonMonth: number; pending: string | null; ending: Ending | null
   eventLog: Entry[]; microEventLog: Entry[]; pauseReason: string
@@ -29,7 +32,14 @@ export interface Special {
   triggerRecidivism?: boolean
 }
 export interface Effects { stats?: Partial<Stats>; flags?: Partial<Flags>; special?: Special }
-export interface Choice { text: string; log: string; dynamicCost?: boolean; effects: Effects }
+export interface Choice {
+  text: string
+  log: string
+  dynamicCost?: boolean
+  archetypeDelta?: Partial<ArchetypeScores>
+  logByArchetype?: Partial<Record<Archetype, string>>
+  effects: Effects
+}
 export type Clause = Record<string, number | string | boolean | string[]>
 export interface FactItem {
   id: string; countryId: CountryId; category: FactGroup; text: string

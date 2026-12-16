@@ -1,12 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useStore } from 'zustand'
 import {
+  archetypeLabels,
   baseMonthMs,
   country,
   crime,
   factFor,
   formatFunds,
   gameSession,
+  getDominantArchetype,
   isPeacemaker,
   stanceNames,
   statNames,
@@ -227,6 +229,10 @@ export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props)
                 {p.flags.isSnitch && <div><dt>Chỉ điểm</dt><dd>Đang bị nghi ngờ</dd></div>}
                 {peacemaker && <div><dt>Hòa giải</dt><dd>Đang kích hoạt</dd></div>}
                 {p.flags.isWrongful && <div><dt>Hồ sơ án</dt><dd>Án oan nghiêm trọng</dd></div>}
+                {p.served >= 3 && (() => {
+                  const dom = getDominantArchetype(p.archetypeScores)
+                  return dom ? <div><dt>Thiên hướng</dt><dd>{archetypeLabels[dom]}</dd></div> : null
+                })()}
               </dl>
             </section>
 
