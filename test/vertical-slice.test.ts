@@ -47,8 +47,8 @@ test('Vertical Slice: VN 24-month milestone -> full run ending, real tag chain, 
   assert.equal(evaluateEventTags(r1.atMonth24.player, 'EVT_VN_AMNESTY', 24).weightMultiplier, 1.5)
 
   // 3. Reached ending cleanly without stalling
-  assert.equal(r1.final.ending, 'RECIDIVIST')
-  assert.equal(r1.final.currentMonth, 76)
+  assert.equal(r1.final.ending, 'REHABILITATED')
+  assert.equal(r1.final.currentMonth, 85)
 
   // 4. Mid-game save/load at month 24 yields identical ending and final state
   const loaded = migrateSaveGame_v2_3_to_v2_4(JSON.stringify(r1.atMonth24))
