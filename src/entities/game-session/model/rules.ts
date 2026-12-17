@@ -263,6 +263,7 @@ export function prisonMonth(a: Actor, stance: Stance, first: boolean, log: (mess
   } else log('Kỳ xét giảm án kết thúc, thời hạn án giữ nguyên.')
 }
 export function assess(a: Actor) {
+  if (a.status === 'EXONERATED') return
   if (a.stats.health <= 0) a.status = 'DECEASED'
   if (a.status !== 'IN_PRISON') return
   if (a.served > 120 && country(a.countryId).gameplayTuning.features.hasGangs && a.stats.respect >= 90 && a.flags.gangTier === 3 && a.flags.solitaryMonths === 0) a.status = 'KINGPIN'

@@ -372,6 +372,44 @@ test('logic audit fixes: hooch lethal ending, GOOD_CONDUCT loss on caught purcha
   assert.equal(verifiedVnNoGang, true)
 })
 
+test('logic audit round 2: EXONERATED beats DECEASED in assess, SV keeps burner phone familySupport, 50% reduction cap message', () => {
+  const allMeta = { isFirstRun: false, hasCompletedRun: true, unlockedCountries: ['US', 'VN', 'SV', 'NO'] as const }
+
+  // 1. EXONERATED is never overwritten by DECEASED in assess()
+  const exo = spawn('audit2-exo', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'US').player
+  exo.flags.isWrongful = true
+  exo.stats.health = 0
+  exo.status = 'EXONERATED'
+  assess(exo)
+  assert.equal(exo.status, 'EXONERATED')
+
+  // 2. SV event with +1 familySupport does not wipe existing familySupport earned via burner phone
+  const sv = spawn('audit2-sv', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'SV').player
+  sv.flags.familySupport = 1
+  const dummyEv = {
+    id: 'EVT_TEST_FAM',
+    phase: 'ANY' as const,
+    priority: 'NORMAL' as const,
+    weight: 10,
+    oneTime: false,
+    conditions: {},
+    title: 'Test',
+    description: 'Test',
+    choices: [],
+  }
+  resolveChoice(sv, dummyEv, { text: 'A', effects: { flags: { familySupport: 1 } }, log: 'OK' }, 5)
+  assert.equal(sv.flags.familySupport, 1)
+
+  // 3. 50% sentence reduction cap logs cap message instead of "Giảm 0 tháng."
+  const capped = spawn('audit2-cap', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'VN').player
+  capped.sentenceTotal = 100
+  capped.reducedMonths = 50
+  capped.sentenceRemaining = 40
+  const capLog = resolveChoice(capped, dummyEv, { text: 'B', effects: { special: { sentenceReductionPercent: 20 } }, log: 'Xét giảm.' }, 6)
+  assert.ok(capLog.includes('tối đa (50%)'))
+  assert.ok(!capLog.includes('Giảm 0 tháng'))
+})
+
 test('sentence reduction cap 50%, <=6m release, and addSentenceMonths', () => {
   const run = spawn('red-seed', defaultMeta())
   const p = run.player

@@ -94,7 +94,13 @@ export function resolveChoice(
   changeStats(a,stats)
   const flags = effects.flags
   if (flags?.gangTier !== undefined) a.flags.gangTier = flags.gangTier
-  if (flags?.familySupport) a.flags.familySupport = a.countryId === 'SV' ? 0 : clamp(a.flags.familySupport + flags.familySupport,0,3)
+  if (flags?.familySupport) {
+    if (a.countryId === 'SV') {
+      if (flags.familySupport < 0) a.flags.familySupport = clamp(a.flags.familySupport + flags.familySupport, 0, 3)
+    } else {
+      a.flags.familySupport = clamp(a.flags.familySupport + flags.familySupport, 0, 3)
+    }
+  }
   if (flags?.isSnitch !== undefined) a.flags.isSnitch = flags.isSnitch
   if (flags?.isWrongful !== undefined) a.flags.isWrongful = flags.isWrongful
   if (flags?.strikes) strike(a,flags.strikes)
@@ -116,7 +122,7 @@ export function resolveChoice(
     text = 'Bản án đã bị hủy. Bạn được minh oan.'
   } else if (special?.sentenceReductionPercent) {
     const n = reduceSentence(a,special.sentenceReductionPercent)
-    text += ' Giảm ' + n + ' tháng.'
+    text += n > 0 ? ' Giảm ' + n + ' tháng.' : ' Đã chạm mức giảm án tối đa (50%).'
   }
   if (special?.useEscapeFormula) {
     const probability = clamp(.1 + a.stats.respect / 500 + a.stats.health / 500 - a.flags.strikes * .1,.05,.5)
