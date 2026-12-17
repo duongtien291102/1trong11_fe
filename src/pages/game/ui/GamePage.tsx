@@ -71,7 +71,6 @@ export function GamePage() {
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -91,10 +90,6 @@ export function GamePage() {
   function enter() {
     navigateScreen('session')
   }
-  function overview() {
-    gameSession.getState().pause()
-    navigateScreen('entry')
-  }
   function restartToMenu() {
     gameSession.getState().pause()
     navigateScreen('entry')
@@ -111,7 +106,7 @@ export function GamePage() {
       {screen === 'entry' || !run ? (
         <EntryScreen onEnter={enter} onTheme={toggleTheme} onFont={toggleFont} largeFont={largeFont} />
       ) : (
-        <SessionScreen onOverview={overview} onRestart={restartToMenu} onTheme={toggleTheme} onFont={toggleFont} largeFont={largeFont} />
+        <SessionScreen onRestart={restartToMenu} onTheme={toggleTheme} onFont={toggleFont} largeFont={largeFont} />
       )}
     </div>
   )

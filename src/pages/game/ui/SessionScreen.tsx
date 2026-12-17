@@ -22,11 +22,11 @@ import { ParallelComparison, ParallelSidebarList } from '../../../widgets/parall
 import { ReflectionModal } from '../../../widgets/reflection-modal'
 import { SessionCalendar } from '../../../widgets/session-calendar'
 import { SummaryCard } from '../../../widgets/summary-card'
+import logoImg from '../assets/logo.webp'
 import { CourtyardScene } from './CourtyardScene'
 import { PrisonerAvatar } from './PrisonerAvatar'
 
 interface Props {
-  onOverview: () => void
   onRestart: () => void
   onTheme: () => void
   onFont: () => void
@@ -47,7 +47,7 @@ const statBarVars: Record<'health' | 'sanity' | 'rehab' | 'respect', string> = {
   respect: 'var(--stat-respect)',
 }
 
-export function SessionScreen({ onOverview, onRestart, onTheme, onFont, largeFont }: Props) {
+export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) {
   const run = useStore(gameSession, s => s.run)
   const month = useStore(gameSession, s => s.month)
   const speed = useStore(gameSession, s => s.speed)
@@ -102,16 +102,15 @@ export function SessionScreen({ onOverview, onRestart, onTheme, onFont, largeFon
                 type="button"
                 className="brand-home-btn"
                 onClick={onRestart}
-                title="Quay về menu để chọn cuộc đời khác"
+                title="Quay về trang chủ"
               >
-                <em>1</em> trong 11 triệu
+                <img className="brand-home-logo" src={logoImg} alt="1 trong 11 triệu" />
               </button>
               {' '}· Hồ sơ nhập trại
             </h1>
             <div className="toolbar">
               <button type="button" onClick={onFont} aria-pressed={largeFont} aria-label="Tăng cỡ chữ">A+</button>
               <button type="button" aria-label="Đổi giao diện sáng hoặc tối" onClick={onTheme}>◐</button>
-              <button type="button" onClick={onOverview}>Tổng quan</button>
             </div>
           </div>
         </header>
@@ -182,9 +181,9 @@ export function SessionScreen({ onOverview, onRestart, onTheme, onFont, largeFon
               type="button"
               className="brand-home-btn"
               onClick={onRestart}
-              title="Quay về menu để chọn cuộc đời khác"
+              title="Quay về trang chủ"
             >
-              <em>1</em> trong 11 triệu
+              <img className="brand-home-logo" src={logoImg} alt="1 trong 11 triệu" />
             </button>
           </h1>
           <div className="clock"><strong>{month}</strong> tháng</div>
@@ -207,7 +206,6 @@ export function SessionScreen({ onOverview, onRestart, onTheme, onFont, largeFon
           <button type="button" onClick={openMemo}>✎ Ghi chú</button>
           <button type="button" onClick={onFont} aria-pressed={largeFont} aria-label="Tăng cỡ chữ">A+</button>
           <button type="button" aria-label="Đổi giao diện sáng hoặc tối" onClick={onTheme}>◐</button>
-          <button type="button" onClick={onOverview}>Tổng quan</button>
         </nav>
       </header>
 

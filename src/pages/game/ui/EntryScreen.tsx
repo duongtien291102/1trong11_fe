@@ -3,6 +3,7 @@ import { useStore } from 'zustand'
 import { baseMonthMs, country, crime, endingLabel, endings, gameSession, speeds, type CountryId, type Run } from '../../../entities/game-session'
 import { SpeedPicker } from '../../../features/session-playback'
 import { SummaryCard } from '../../../widgets/summary-card'
+import logoImg from '../assets/logo.webp'
 import { SpawnRoulette } from './SpawnRoulette'
 import { WorldMap } from './WorldMap'
 
@@ -63,7 +64,6 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
   return (
     <main className="entry">
       <nav className="entry-nav" aria-label="Điều hướng">
-        <a className="button tab-current" href="#intro">Tổng quan</a>
         <a className="button" href="#setup">Thiết lập ván ›</a>
         <div className="language">
           <button type="button" onClick={onFont} aria-pressed={largeFont} aria-label="Tăng cỡ chữ">A+</button>
@@ -74,7 +74,7 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
       <div className="entry-grid">
         <section className="intro" id="intro">
           <p className="kicker">Mô phỏng cuộc sống trong trại giam · 4 quốc gia</p>
-          <h1><em>1</em> trong<br />11 triệu</h1>
+          <h1><img className="entry-logo" src={logoImg} alt="1 trong 11 triệu" /></h1>
           <p className="lede">
             Một tháng trôi qua sau song sắt. Cũng tháng ấy, ở một nơi khác, một người có cùng xuất phát điểm với bạn sẽ sống ra sao?
           </p>

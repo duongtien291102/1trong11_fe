@@ -1,13 +1,12 @@
 .entry { max-width: 100rem; margin: 0 auto; padding: 1rem clamp(1rem,1.55vw,2rem) 7.5rem; }
 .entry-nav { display: flex; align-items: center; gap: .5rem; margin-bottom: 1.55rem; }
 .entry-nav a.button, .entry-nav .language { border-radius: 2rem; display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: .45rem .95rem; box-shadow: 0 3px 7px #243d3610; }
-.entry-nav a.tab-current { background: var(--ink); color: var(--card); border-color: var(--ink); font-weight: 650; }
 .entry-nav .language { margin-left: auto; gap: .4rem; background: var(--card); border: 1px solid var(--line); padding-block: 0; padding-left: .2rem; font-size: .84rem; }
 .entry-nav .language button { background: transparent; border: 0; border-radius: 50%; min-width: 2.4rem; min-height: 2.4rem; }
 .entry-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(2rem,6vw,6rem); }
 .kicker { font: .75rem/1.6 var(--mono); letter-spacing: .03em; color: var(--teal); margin: 0 0 1.35rem; }
 .intro h1 { font: 750 clamp(6.2rem,11.9vw,12rem)/.96 var(--serif); font-variant-numeric: lining-nums; letter-spacing: -.045em; margin: 0; }
-.intro h1 em, .transport h1 em { font-style: normal; color: var(--accent); }
+.entry-logo { display: block; width: 100%; height: auto; }
 .lede { font-size: clamp(1.05rem,1.35vw,1.3rem); font-weight: 380; line-height: 1.65; color: var(--muted); max-width: 55ch; margin: 1.7rem 0; }
 .figures { display: flex; flex-wrap: wrap; gap: 1rem 2.8rem; }
 .figures strong, .figures span { display: block; }
@@ -58,10 +57,9 @@
 .history-modal-wrap { width: min(68rem, 100%); max-height: 90svh; overflow-y: auto; border-radius: 8px; }
 .transport { position: sticky; top: 0; z-index: 20; padding: .6rem clamp(1rem,1.55vw,2rem); border-bottom: 1px solid var(--line); background: var(--bg); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); }
 .transport-head { display: flex; gap: 1rem; align-items: baseline; margin-bottom: .8rem; }
-.transport-head h1 { font: 700 1.18rem var(--serif); margin: 0; }
-.brand-home-btn { all: unset; cursor: pointer; display: inline; font: inherit; color: inherit; }
-.brand-home-btn:hover { opacity: .82; }
-.brand-home-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.transport-head h1 { font: 700 1.18rem var(--serif); margin: 0; display: flex; align-items: center; gap: .5rem; }
+.game-shell .brand-home-btn { padding: .15rem .35rem; min-height: 0; display: inline-flex; align-items: center; line-height: 0; }
+.brand-home-logo { display: block; height: 2.2rem; width: auto; }
 .clock { font: 600 1.05rem var(--serif); white-space: nowrap; }
 .clock strong { font-size: 2.5rem; font-variant-numeric: lining-nums tabular-nums; }
 .progress { flex: 1; font-size: .8rem; color: var(--muted); }
