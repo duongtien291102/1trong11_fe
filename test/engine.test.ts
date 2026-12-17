@@ -10,6 +10,7 @@ import {
   facts,
   micros,
   policy,
+  purchasesForCountry,
   sources,
 } from '../src/entities/game-session/model/catalog.ts'
 import { advance, autoSpeed, choose, endingLabel, isPeacemaker, resolveNpcPolicy } from '../src/entities/game-session/model/engine.ts'
@@ -194,6 +195,46 @@ test('canteen actions limits & country exclusions', () => {
   assert.equal(purchase(noRun.player, 'lawyer', 3), true)
   assert.equal(purchase(noRun.player, 'lawyer', 4), false)
   assert.ok(Math.abs(noRun.player.lawyerBonus - 0.15) < 1e-9)
+})
+
+test('country-specific canteen purchases enforce country lock, stat effects, and 1/month cap', () => {
+  const allMeta = { isFirstRun: false, hasCompletedRun: true, unlockedCountries: ['US', 'VN', 'SV', 'NO'] as const }
+  assert.equal(purchasesForCountry('VN').length, 6)
+  assert.equal(purchasesForCountry('US').length, 6)
+  assert.equal(purchasesForCountry('SV').length, 6)
+  assert.equal(purchasesForCountry('NO').length, 6)
+
+  const vn = spawn('canteen-vn', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'VN').player
+  vn.stats = { health: 50, sanity: 50, rehab: 40, respect: 30, funds: 200 }
+  assert.equal(purchase(vn, 'no_grocery_cook', 1), false)
+  assert.equal(purchase(vn, 'vn_care_pack', 1), true)
+  assert.equal(vn.stats.funds, 165)
+  assert.equal(vn.stats.sanity, 55)
+  assert.equal(vn.stats.respect, 33)
+  assert.equal(purchase(vn, 'vn_vocational_books', 1), false) // 1/month cap
+
+  const us = spawn('canteen-us', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'US').player
+  us.stats = { health: 50, sanity: 50, rehab: 40, respect: 30, funds: 200 }
+  us.flags.familySupport = 2
+  assert.equal(purchase(us, 'us_phone_card', 1), true)
+  assert.equal(us.stats.funds, 130)
+  assert.equal(us.stats.sanity, 55)
+  assert.equal(us.stats.rehab, 42)
+  assert.equal(us.flags.familySupport, 3)
+
+  const sv = spawn('canteen-sv', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'SV').player
+  sv.stats = { health: 40, sanity: 40, rehab: 40, respect: 30, funds: 200 }
+  assert.equal(purchase(sv, 'sv_cell_protection', 1), true)
+  assert.equal(sv.stats.funds, 115)
+  assert.equal(sv.stats.respect, 37)
+  assert.equal(sv.stats.rehab, 38)
+
+  const no = spawn('canteen-no', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'NO').player
+  no.stats = { health: 50, sanity: 50, rehab: 40, respect: 30, funds: 200 }
+  assert.equal(purchase(no, 'no_grocery_cook', 1), true)
+  assert.equal(no.stats.funds, 160)
+  assert.equal(no.stats.health, 56)
+  assert.equal(no.stats.sanity, 56)
 })
 
 test('sentence reduction cap 50%, <=6m release, and addSentenceMonths', () => {

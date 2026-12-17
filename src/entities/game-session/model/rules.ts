@@ -53,7 +53,9 @@ export function strike(a: Actor, amount: number) {
   }
 }
 export function purchaseAllowed(a: Actor, action: Purchase, month: number) {
-  if (a.status !== 'IN_PRISON' || a.spentMonth === month || a.stats.funds < purchases[action].cost) return false
+  const item = purchases[action]
+  if (a.status !== 'IN_PRISON' || a.spentMonth === month || a.stats.funds < item.cost) return false
+  if (item.countries && !item.countries.includes(a.countryId)) return false
   if (action === 'letter') return a.countryId !== 'SV' && a.flags.familySupport < 3
   if (action === 'discipline') return a.countryId !== 'NO' && a.flags.strikes > 0
   if (action === 'lawyer') return a.lawyerBonus < .15 && a.totalReductionsCount < 2
@@ -61,9 +63,11 @@ export function purchaseAllowed(a: Actor, action: Purchase, month: number) {
 }
 export function purchase(a: Actor, action: Purchase, month: number) {
   if (!purchaseAllowed(a,action,month)) return false
+  const item = purchases[action]
   a.spentMonth = month
-  changeStats(a,{funds: -purchases[action].cost, health: action === 'medicine' ? 5 : 0})
+  changeStats(a, { ...item.stats, funds: -item.cost })
   if (action === 'letter') a.flags.familySupport++
+  if (action === 'us_phone_card' && a.flags.familySupport < 3) a.flags.familySupport++
   if (action === 'lawyer') a.lawyerBonus = Math.min(.15, a.lawyerBonus + .05)
   if (action === 'discipline') strike(a,-1)
   return true

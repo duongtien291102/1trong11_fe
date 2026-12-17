@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
-import { clamp, defaultAutoCanteen, formatFunds, gameSession, purchaseAllowed, purchases, type Actor, type Purchase } from '../../../entities/game-session'
+import { clamp, defaultAutoCanteen, formatFunds, gameSession, purchaseAllowed, purchases, purchasesForCountry, type Actor, type Purchase } from '../../../entities/game-session'
 import './actions.css'
 
-const purchaseOrder: Purchase[] = ['medicine', 'letter', 'lawyer', 'discipline']
-
 function disabledReason(p: Actor, action: Purchase, month: number, pending: string | null): string {
+  const item = purchases[action]
   if (pending) return 'Đang chờ xử lý biến cố'
   if (p.status !== 'IN_PRISON') return 'Chỉ dùng trong trại giam'
   if (p.spentMonth === month) return 'Đã chi tiêu 1 lần trong tháng này'
+  if (item.countries && !item.countries.includes(p.countryId)) return 'Không bán tại quốc gia này'
   if (action === 'letter') {
     if (p.countryId === 'SV') return 'Bị khóa tại El Salvador'
     if (p.flags.familySupport >= 3) return 'Hậu phương đã đạt tối đa (3)'
@@ -21,7 +21,7 @@ function disabledReason(p: Actor, action: Purchase, month: number, pending: stri
     if (p.totalReductionsCount >= 2) return 'Đã đạt tối đa 2 lần giảm án'
     if (p.lawyerBonus >= 0.15) return 'Đã cộng dồn tối đa +15%'
   }
-  if (p.stats.funds < purchases[action].cost) return `Cần ${formatFunds(purchases[action].cost, p.countryId)}`
+  if (p.stats.funds < item.cost) return `Cần ${formatFunds(item.cost, p.countryId)}`
   return ''
 }
 
@@ -38,6 +38,7 @@ export function CanteenActions() {
   const p = run.player
   const spentThisMonth = p.spentMonth === run.currentMonth
   const updateAuto = gameSession.getState().setAutoCanteen
+  const availablePurchases = purchasesForCountry(p.countryId)
 
   return (
     <section className="card action-panel" aria-labelledby="canteen-heading">
@@ -46,7 +47,7 @@ export function CanteenActions() {
         <span className="panel-tag">{spentThisMonth ? 'Đã dùng tháng này' : 'Tối đa 1 lần/tháng'}</span>
       </header>
       <div className="canteen-grid">
-        {purchaseOrder.map(action => {
+        {availablePurchases.map(action => {
           const item = purchases[action]
           const allowed = !run.pending && !run.ending && purchaseAllowed(p, action, run.currentMonth)
           const reason = allowed ? '' : disabledReason(p, action, run.currentMonth, run.pending)
@@ -63,6 +64,7 @@ export function CanteenActions() {
                 <strong>{item.name}</strong>
                 <span className="cost-chip">{formatFunds(-item.cost, p.countryId)}</span>
               </div>
+              {item.countries && !reason && <small className="reason-note">Đặc trưng quốc gia</small>}
               {reason && <small className="reason-note">{reason}</small>}
             </button>
           )

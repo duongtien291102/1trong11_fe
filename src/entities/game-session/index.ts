@@ -12,6 +12,7 @@ export {
   statNames,
   stanceNames,
   purchases,
+  purchasesForCountry,
   endings,
   endingsList,
   endingById,

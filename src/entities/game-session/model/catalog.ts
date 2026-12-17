@@ -32,9 +32,34 @@ export function endingById(id: Ending) { return endingsList.find(e => e.id === i
 
 export const statNames: Record<keyof Stats,string> = { health: 'Sức khỏe', sanity: 'Tinh thần', rehab: 'Cải tạo', respect: 'Uy tín', funds: 'Tiền lưu ký' }
 export const stanceNames: Record<Stance,string> = { HARD_LABOR: 'Lao động chăm chỉ', TRAIN_STUDY: 'Tập luyện và đọc sách', SOCIALIZE: 'Giao du khu giam', LAY_LOW: 'Nằm im giữ mình' }
-export const purchases: Record<Purchase,{ name: string; cost: number }> = {
-  medicine: { name: 'Thuốc bổ (+5 sức khỏe)', cost: 30 }, letter: { name: 'Gửi thư (+1 hậu phương)', cost: 50 },
-  lawyer: { name: 'Tư vấn luật (+5 điểm % kỳ xét)', cost: 100 }, discipline: { name: 'Chạy điểm (−1 vi phạm)', cost: 150 },
+export interface PurchaseSpec {
+  name: string
+  cost: number
+  countries?: CountryId[]
+  stats?: Partial<Stats>
+}
+
+export const purchases: Record<Purchase, PurchaseSpec> = {
+  medicine: { name: 'Thuốc bổ (+5 sức khỏe)', cost: 30, stats: { health: 5 } },
+  letter: { name: 'Gửi thư (+1 hậu phương)', cost: 50 },
+  lawyer: { name: 'Tư vấn luật (+5 điểm % kỳ xét)', cost: 100 },
+  discipline: { name: 'Chạy điểm (−1 vi phạm)', cost: 150 },
+  vn_care_pack: { name: 'Cà phê & mì gói căng-tin (+5 tinh thần, +3 uy tín)', cost: 35, countries: ['VN'], stats: { sanity: 5, respect: 3 } },
+  vn_vocational_books: { name: 'Sách học nghề & dầu gió (+4 cải tạo, +3 sức khỏe)', cost: 55, countries: ['VN'], stats: { rehab: 4, health: 3 } },
+  us_commissary_snack: { name: 'Đồ Commissary & Radio (+6 tinh thần, +2 sức khỏe)', cost: 45, countries: ['US'], stats: { sanity: 6, health: 2 } },
+  us_phone_card: { name: 'Thẻ gọi điện & JPay (+5 tinh thần, +2 cải tạo, +1 hậu phương)', cost: 70, countries: ['US'], stats: { sanity: 5, rehab: 2 } },
+  sv_ration_trade: { name: 'Đổi khẩu phần & nước sạch (+6 sức khỏe, +3 tinh thần)', cost: 55, countries: ['SV'], stats: { health: 6, sanity: 3 } },
+  sv_cell_protection: { name: 'Lệ phí bảo kê buồng (+7 uy tín, −2 cải tạo)', cost: 85, countries: ['SV'], stats: { respect: 7, rehab: -2 } },
+  no_grocery_cook: { name: 'Siêu thị trại & tự nấu ăn (+6 sức khỏe, +6 tinh thần)', cost: 40, countries: ['NO'], stats: { health: 6, sanity: 6 } },
+  no_course_material: { name: 'Giáo trình & đồ thể thao (+5 cải tạo, +4 sức khỏe)', cost: 65, countries: ['NO'], stats: { rehab: 5, health: 4 } },
+}
+
+const allPurchaseIds = Object.keys(purchases) as Purchase[]
+export function purchasesForCountry(countryId: CountryId): Purchase[] {
+  return allPurchaseIds.filter(id => {
+    const allowedCountries = purchases[id].countries
+    return !allowedCountries || allowedCountries.includes(countryId)
+  })
 }
 export const endings: Record<Ending,string> = {
   REHABILITATED: 'Hoàn lương', EXONERATED: 'Được minh oan', KINGPIN: 'Ông trùm trong song sắt',
