@@ -1,4 +1,5 @@
-import { country, eventById, ids, micros, policy, purchases } from './catalog.ts'
+import { country, eventById, ids, micros, monthlyCatalog, policy, purchases } from './catalog.ts'
+import { applyMonthlyEvents } from './monthlyEvents.ts'
 import { choiceActualCost, resolveChoice, selectEvent } from './events.ts'
 import { factFor } from './facts.ts'
 import { random } from './random.ts'
@@ -33,12 +34,20 @@ function stopReason(a: Actor, previousFlags: string) {
   if (previousFlags !== watch(a)) return 'Cấp băng nhóm, tình trạng chỉ điểm hoặc kỷ luật vừa thay đổi.'
   return ''
 }
+const MAX_MICRO_LOG = 120
+function trimMicroLog(run: Run) {
+  if (run.microEventLog.length > MAX_MICRO_LOG) {
+    run.microEventLog = run.microEventLog.slice(-MAX_MICRO_LOG)
+  }
+}
 function complete(run: Run) {
   const p = run.player
   if (p.status === 'RELEASED' && p.postMonth >= 36 && !run.pending) p.status = 'REHABILITATED'
   if (p.status !== 'RELEASED' && p.status !== 'IN_PRISON') {
     run.ending = p.status
     run.pending = null
+    run.pendingReflection = null
+    run.microEventLog = []
     run.pauseReason = 'Ván đã kết thúc.'
     run.meta = {isFirstRun:false,hasCompletedRun:true,unlockedCountries:[...ids]}
   }
@@ -54,12 +63,14 @@ function npcMonth(a: Actor, month: number, first: boolean) {
   if (a.status !== 'IN_PRISON' && a.status !== 'RELEASED') return
   if (a.status === 'RELEASED' && a.postMonth >= 36) return
   const rules = resolveNpcPolicy(a.countryId)
+  const inSolitary = a.flags.solitaryMonths > 0
   const stance = (a.stats.health < 50 ? rules.stanceIfHealthBelow50 : a.stats.funds < 40 ? rules.stanceIfFundsBelow40 : rules.stanceDefault) as Stance
   if (a.status === 'IN_PRISON') {
     if (rules.healIfHealthBelow40AndFundsGte60 && a.stats.health < 40 && a.stats.funds >= 60) purchase(a,'medicine',month)
     prisonMonth(a,stance,first,text => a.majorEvents.push({month,title:'Xét tiến trình',text}))
   } else outsideMonth(a)
   assess(a)
+  applyMonthlyEvents(a,month,inSolitary ? undefined : stance)
   if (a.status !== 'RELEASED' && a.status !== 'IN_PRISON') return
   const event = selectEvent(a,stance,month,rules.annualMajorEventFromPreferredTags)
   if (event) resolveChoice(a,event,event.choices[Math.floor(random(a) * event.choices.length)]!,month)
@@ -84,6 +95,7 @@ export function advance(run: Run) {
   if (prison) prisonMonth(p,run.currentStance,run.meta.isFirstRun,log)
   else outsideMonth(p)
   assess(p)
+  run.microEventLog.push(...applyMonthlyEvents(p,month,inSolitary ? undefined : run.currentStance))
   for (const npc of run.npcs) npcMonth(npc,month,run.meta.isFirstRun)
   if (p.status === 'IN_PRISON' || p.status === 'RELEASED') {
     run.phase = phaseOf(p)
@@ -92,10 +104,10 @@ export function advance(run: Run) {
       const event = selectEvent(p,run.currentStance,month,false)
       if (event) { run.pending = event.id; run.pauseReason = event.title }
       else {
-        if (prison && random(p) < .40) {
+        if (prison && random(p) < monthlyCatalog.monthlyConfig.microEventChance) {
           const micro = micros[Math.floor(random(p) * micros.length)]!
           changeStats(p,micro.effects)
-          run.microEventLog.push({month,title:'Chuyện trong tháng',text:micro.text})
+          run.microEventLog.push({month,title:'Chuyện trong tháng',text:micro.text,eventId:micro.id})
           assess(p)
         }
         if (month % 6 === 0) {
@@ -109,6 +121,7 @@ export function advance(run: Run) {
       }
     }
   }
+  trimMicroLog(run)
   complete(run)
   run.eventLog.push(monthlyEntry(run, previousStats, prison, inSolitary))
   if (month % 6 === 0 || run.ending) snapshot(run)
@@ -128,6 +141,7 @@ export function choose(run: Run, id: string, index: number, month: number) {
   run.pending = null
   run.pauseReason = stopReason(p,before)
   if (prison && p.status === 'RELEASED') release(run)
+  trimMicroLog(run)
   complete(run)
   if (!run.ending && !run.pending) {
     const done = run.completedReflections ?? []

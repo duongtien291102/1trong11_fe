@@ -44,7 +44,7 @@ export interface Choice {
   logByArchetype?: Partial<Record<Archetype, string>>
   effects: Effects
 }
-export type Clause = Record<string, number | string | boolean | string[]>
+export type Clause = Record<string, number | string | boolean | string[] | undefined>
 export interface FactItem {
   id: string; countryId: CountryId; category: FactGroup; text: string
   referenceDate: string; status: string; sourceIds: string[]; displaySlot: string; collectionStatus: 'DONE' | 'TO_VERIFY'

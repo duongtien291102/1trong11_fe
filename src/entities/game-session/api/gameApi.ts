@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { monthlyCatalogSchema } from '../model/monthlyCatalog'
 
 const factSchema = z.object({
   id: z.string(),
@@ -29,7 +30,7 @@ const catalogSchema = z.object({
   countries: z.array(z.record(z.string(), z.unknown())).length(4),
   crimes: z.array(z.record(z.string(), z.unknown())).length(30),
   events: z.array(eventSchema).length(49),
-  micros: z.array(z.record(z.string(), z.unknown())).length(12),
+  ...monthlyCatalogSchema.shape,
   sources: z.array(z.record(z.string(), z.unknown())).length(18),
   facts: z.array(factSchema).length(48),
   endings: z.array(endingSchema).length(6),

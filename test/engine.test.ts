@@ -14,6 +14,7 @@ import {
 } from '../src/entities/game-session/model/catalog.ts'
 import { advance, autoSpeed, choose, endingLabel, isPeacemaker, resolveNpcPolicy } from '../src/entities/game-session/model/engine.ts'
 import { formatFunds } from '../src/entities/game-session/model/currency.ts'
+import { applyMonthlyEvents } from '../src/entities/game-session/model/monthlyEvents.ts'
 import { choiceActualCost, resolveChoice, selectEvent } from '../src/entities/game-session/model/events.ts'
 import { flattenCountry } from '../src/entities/game-session/model/normalize.ts'
 import { assess, changeStats, defaultArchetypeScores, getDominantArchetype, increaseSentence, outsideMonth, prisonMonth, purchase, reduceSentence, strike } from '../src/entities/game-session/model/rules.ts'
@@ -32,6 +33,27 @@ function memoryStorage(): Storage {
     setItem(key: string, value: string) { map.set(key, value) },
   }
 }
+
+test('monthly packs respect season, support, stance and release; replay is deterministic', () => {
+  for (const support of [0, 2]) {
+    const actor = spawn('season-' + support, defaultMeta()).player
+    actor.flags.familySupport = support
+    actor.countryId = 'VN'
+    const clone = structuredClone(actor)
+    const log = applyMonthlyEvents(actor,24)
+    assert.deepEqual(applyMonthlyEvents(clone,24),log)
+    assert.deepEqual(clone,actor)
+    assert.ok(log.some(e => e.eventId === (support === 0 ? 'SEA_16' : 'SEA_15')))
+    const ambient = log.filter(e => e.eventId?.startsWith('AMB_'))
+    assert.ok(ambient.length >= 1 && ambient.length <= 2)
+    assert.equal(new Set(ambient.map(e => e.eventId)).size, ambient.length)
+    assert.ok(!log.some(e => e.eventId?.startsWith('PAS_')))
+    actor.status = 'RELEASED'
+    const rng = actor.rng
+    assert.deepEqual(applyMonthlyEvents(actor,25,'TRAIN_STUDY'),[])
+    assert.equal(actor.rng,rng)
+  }
+})
 
 test('each elapsed month records actual changes once, including quiet months after release', () => {
   const run = spawn('monthly-journal', defaultMeta())
@@ -71,7 +93,7 @@ test('canonical v2.4-draft catalog integrity', () => {
   assert.equal(events.length, 49)
   assert.equal(eventById('EVT_INIT_01'), undefined)
   assert.ok(events.every(e => Array.isArray(e.tags)))
-  assert.equal(micros.length, 12)
+  assert.equal(micros.length, 80)
   assert.equal(sources.length, 18)
   assert.equal(facts.length, 48)
   assert.ok(facts.every(f => f.collectionStatus === 'DONE'))

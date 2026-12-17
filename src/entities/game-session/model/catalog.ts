@@ -3,12 +3,22 @@ import crimes from '../data/crimes.json' with { type: 'json' }
 import rawEndings from '../data/endings.json' with { type: 'json' }
 import rawEvents from '../data/events.json' with { type: 'json' }
 import rawFacts from '../data/facts.json' with { type: 'json' }
-import micros from '../data/micro_events.json' with { type: 'json' }
+import microData from '../data/micro_events.json' with { type: 'json' }
+import ambientData from '../data/ambient_events.json' with { type: 'json' }
+import passiveData from '../data/passive_events.json' with { type: 'json' }
+import seasonalData from '../data/seasonal_events.json' with { type: 'json' }
+import configData from '../data/config/event-engine.json' with { type: 'json' }
+import { monthlyCatalogSchema } from './monthlyCatalog.ts'
 import sources from '../data/sources.json' with { type: 'json' }
 import policy from '../data/config/npc-policy.json' with { type: 'json' }
 import type { Archetype, CountryId, Ending, EndingItem, FactItem, GameEvent, Purchase, Stance, Stats } from './types.ts'
 
-export { crimes, micros, sources, policy }
+export const monthlyCatalog = monthlyCatalogSchema.parse({
+  micros:microData, ambient:ambientData.events, passive:[...passiveData.riskEvents,...passiveData.benefitEvents],
+  seasonal:seasonalData.events, monthlyConfig:configData,
+})
+export const micros = monthlyCatalog.micros
+export { crimes, sources, policy }
 export const countries = rawCountries
 export const ids = countries.map(c => c.id as CountryId)
 export const events = rawEvents as GameEvent[]
@@ -41,7 +51,11 @@ export function hydrateCatalog(data: {
   countries: unknown[]
   crimes: unknown[]
   events: unknown[]
-  micros: unknown[]
+  micros: typeof micros
+  ambient: typeof monthlyCatalog.ambient
+  passive: typeof monthlyCatalog.passive
+  seasonal: typeof monthlyCatalog.seasonal
+  monthlyConfig: typeof monthlyCatalog.monthlyConfig
   sources: unknown[]
   facts?: FactItem[]
   endings?: EndingItem[]
@@ -50,7 +64,11 @@ export function hydrateCatalog(data: {
   countries.splice(0, countries.length, ...(data.countries as typeof countries))
   crimes.splice(0, crimes.length, ...(data.crimes as typeof crimes))
   events.splice(0, events.length, ...(data.events as GameEvent[]))
-  micros.splice(0, micros.length, ...(data.micros as typeof micros))
+  micros.splice(0, micros.length, ...data.micros)
+  monthlyCatalog.ambient = data.ambient
+  monthlyCatalog.passive = data.passive
+  monthlyCatalog.seasonal = data.seasonal
+  monthlyCatalog.monthlyConfig = data.monthlyConfig
   sources.splice(0, sources.length, ...(data.sources as typeof sources))
   if (data.facts) {
     facts.splice(0, facts.length, ...data.facts.filter(f => f.collectionStatus === 'DONE'))

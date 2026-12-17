@@ -167,3 +167,35 @@ test('milestone reflections log optional notes, resume on submit/skip, and final
   session.getState().setFinalReflection('a'.repeat(200))
   assert.equal(session.getState().run?.finalReflection?.length, 160)
 })
+
+test('microEventLog caps at 120 entries during play and clears when run ends', () => {
+  const session = createGameSession()
+  session.getState().start('Linh', undefined, 'seed-micro-cap')
+  session.setState(s => ({
+    ...s,
+    status: 'running',
+    run: {
+      ...s.run!,
+      pauseReason: '',
+      microEventLog: Array.from({ length: 130 }, (_, i) => ({ month: i, title: 'Cũ', text: `Item ${i}` })),
+    },
+  }))
+
+  session.getState().advanceMonth()
+  assert.ok(session.getState().run!.microEventLog.length <= 120)
+
+  session.setState(s => ({
+    ...s,
+    status: 'running',
+    run: {
+      ...s.run!,
+      pending: null,
+      pauseReason: '',
+      player: { ...s.run!.player, stats: { ...s.run!.player.stats, health: 1 } },
+    },
+  }))
+  session.getState().setStance('HARD_LABOR')
+  session.getState().advanceMonth()
+  assert.equal(session.getState().run?.ending, 'DECEASED')
+  assert.equal(session.getState().run?.microEventLog.length, 0)
+})

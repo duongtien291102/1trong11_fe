@@ -10,7 +10,7 @@ export function choiceActualCost(choice: Choice, countryId: CountryId): number {
   return Math.round(Math.abs(funds) * multiplier)
 }
 
-function matches(a: Actor, stance: Stance, clause: Clause) {
+function matches(a: Actor, stance: Stance | undefined, clause: Clause) {
   const values: Record<string,number> = { ServedMonths:a.served, Health:a.stats.health, Sanity:a.stats.sanity, Rehab:a.stats.rehab,
     Respect:a.stats.respect, Funds:a.stats.funds, FamilySupport:a.flags.familySupport, GangTier:a.flags.gangTier, Strikes:a.flags.strikes,
     SentenceRemaining:a.sentenceRemaining, PostReleaseMonths:a.postMonth }
@@ -28,7 +28,9 @@ export function eligible(e: GameEvent, a: Actor, stance: Stance, month: number) 
   if (e.phase !== phase && !(e.phase === 'ANY' && phase !== 'POST_RELEASE')) return false
   const last = a.recentEventCooldowns[e.id]
   if (last !== undefined && (e.oneTime || month - last < (e.cooldownMonths ?? 1))) return false
-  const conditions = e.conditions
+  return matchesConditions(e.conditions,a,stance)
+}
+export function matchesConditions(conditions: GameEvent['conditions'], a: Actor, stance?: Stance) {
   return (conditions.allOf ?? []).every(c => matches(a,stance,c)) && (!conditions.anyOf || conditions.anyOf.some(c => matches(a,stance,c)))
 }
 export function selectEvent(a: Actor, stance: Stance, month: number, npc: boolean): GameEvent | undefined {
