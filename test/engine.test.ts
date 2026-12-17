@@ -92,7 +92,7 @@ test('each elapsed month records actual changes once, including quiet months aft
   assert.ok(outside.text.includes('Cả năm chỉ số giữ nguyên'))
 })
 
-test('canonical v2.4-draft catalog integrity', () => {
+test('canonical v2.4 catalog integrity', () => {
   assert.equal(countries.length, 4)
   assert.equal(crimes.length, 30)
   assert.equal(crimes.reduce((s, c) => s + c.spawnWeight, 0), 100)
@@ -374,7 +374,7 @@ test('migrateSaveGame upgrades v2.1/v2.2 with wrapper and preserves corrupted sa
 
   const res = migrateSaveGame(JSON.stringify(v21Payload), storage)
   assert.equal(res.success, true)
-  assert.equal(res.data?.version, '2.4-draft')
+  assert.equal(res.data?.version, '2.4')
   assert.equal(storage.getItem('prison_sim_save_backup_2.1_old'), null)
 
   // Corrupted payload returns success: false and does not throw
@@ -424,7 +424,7 @@ test('formatFunds converts to local currency with VND equivalent', () => {
   assert.equal(formatFunds(100, 'VN'), '2.500.000 ₫')
 })
 
-test('v2.4-draft 3-stage cell events respect cumulative negative ceiling per country', () => {
+test('v2.4 3-stage cell events respect cumulative negative ceiling per country', () => {
   for (const cid of ['US', 'VN', 'SV', 'NO'] as const) {
     const stages = [eventById(`EVT_CELL_${cid}_01`), eventById(`EVT_CELL_${cid}_02`), eventById(`EVT_CELL_${cid}_03`)]
     let minHealth = 0
@@ -498,10 +498,24 @@ test('migrateSaveGame_v2_3_to_v2_4 initializes archetypeScores, cleans old backu
 
   const res = migrateSaveGame_v2_3_to_v2_4(JSON.stringify(run23), storage)
   assert.equal(res.success, true)
-  assert.equal(res.data?.version, '2.4-draft')
+  assert.equal(res.data?.version, '2.4')
   assert.deepEqual(res.data?.player.archetypeScores, defaultArchetypeScores())
   assert.ok(storage.getItem(saveKey))
   assert.equal(storage.getItem('prison_sim_save_backup_2.1_111'), null)
+
+  // Idempotency: migrating result A again yields identical result B
+  const resB = migrateSaveGame_v2_3_to_v2_4(JSON.stringify(res.data), storage)
+  assert.equal(resB.success, true)
+  assert.deepEqual(resB.data, res.data)
+
+  // 2.4-draft -> 2.4 migration & idempotency
+  const run24Draft = { ...spawn('mig24-draft-seed', defaultMeta(), 'US'), version: '2.4-draft' }
+  const resDraftA = migrateSaveGame_v2_3_to_v2_4(JSON.stringify(run24Draft), storage)
+  assert.equal(resDraftA.success, true)
+  assert.equal(resDraftA.data?.version, '2.4')
+  const resDraftB = migrateSaveGame_v2_3_to_v2_4(JSON.stringify(resDraftA.data), storage)
+  assert.equal(resDraftB.success, true)
+  assert.deepEqual(resDraftB.data, resDraftA.data)
 
   storage.setItem('prison_sim_save_v2_3', '{broken')
   const bad = migrateSaveGame_v2_3_to_v2_4('{broken', storage)

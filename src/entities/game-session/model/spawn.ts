@@ -1,5 +1,5 @@
 import { countries, country, crimes, ids } from './catalog.ts'
-import { random, seedValue, weighted } from './random.ts'
+import { migrateRngState, random, seedValue, weighted } from './random.ts'
 import { defaultArchetypeScores } from './rules.ts'
 import type { Actor, CountryId, Meta, Run } from './types.ts'
 
@@ -50,11 +50,15 @@ export function spawn(seed: string, meta: Meta, requested?: CountryId, name?: st
       sentenceTotal: sentence, sentenceRemaining: sentence, served: 0, postMonth: 0, totalReductionsCount: 0, totalReductionRatio: 0, reducedMonths: 0,
       cleanMonths: 0, debtMonths: 0, lawyerBonus: 0, spentMonth: -1, majorEvents: [], recentEventCooldowns: {}, rng: seedValue(seed + ':' + id),
       archetypeScores: defaultArchetypeScores(),
+      rngState: migrateRngState(seedValue(seed + ':' + id)),
+      tags: [],
     }
   }
   const player = person(home,true)
   const npcs = ids.filter(id => id !== home).map(id => person(id,false))
-  return { version: '2.4-draft', seed, meta: structuredClone(meta), settings: { showRealWorldFacts: true }, player, npcs,
+  return { version: '2.4', seed, meta: structuredClone(meta), settings: { showRealWorldFacts: true }, player, npcs,
+    currentPhase: 'WAITING_FOR_STANCE', pendingEventId: null, pendingChoiceId: null, pendingEffects: [],
+    rngState: { ...player.rngState! }, lastResolvedMonth: -1,
     comparison: structuredClone([player,...npcs]), comparisonMonth: 0, currentMonth: 0, phase: 'EARLY', currentStance: 'LAY_LOW',
     pending: null, ending: null, eventLog: [{ month: 0,title: 'Nhập trại',text: `${player.name} · ${country(home).name} · ${profile.name}` }], microEventLog: [], pauseReason: 'Nhập trại · chọn chế độ sinh hoạt để bắt đầu.' }
 }

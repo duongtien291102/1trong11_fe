@@ -1,7 +1,8 @@
 import { country, events } from './catalog.ts'
 import { random, weighted } from './random.ts'
 import { ARCHETYPE_TIE_BREAK_ORDER, assess, changeStats, clamp, getDominantArchetype, increaseSentence, phaseOf, reduceSentence, strike } from './rules.ts'
-import type { Actor, Choice, Clause, CountryId, GameEvent, Stance } from './types.ts'
+import { applyChoiceTags, consequenceTagDefinitions, evaluateEventTags, hasActiveTag } from './tag-engine.ts'
+import type { Actor, Choice, Clause, ConsequenceTagDefinition, CountryId, GameEvent, Stance } from './types.ts'
 
 export function choiceActualCost(choice: Choice, countryId: CountryId): number {
   const funds = choice.effects.stats?.funds
@@ -10,7 +11,7 @@ export function choiceActualCost(choice: Choice, countryId: CountryId): number {
   return Math.round(Math.abs(funds) * multiplier)
 }
 
-function matches(a: Actor, stance: Stance | undefined, clause: Clause) {
+function matches(a: Actor, stance: Stance | undefined, clause: Clause, month = 0) {
   const values: Record<string,number> = { ServedMonths:a.served, Health:a.stats.health, Sanity:a.stats.sanity, Rehab:a.stats.rehab,
     Respect:a.stats.respect, Funds:a.stats.funds, FamilySupport:a.flags.familySupport, GangTier:a.flags.gangTier, Strikes:a.flags.strikes,
     SentenceRemaining:a.sentenceRemaining, PostReleaseMonths:a.postMonth }
@@ -19,23 +20,39 @@ function matches(a: Actor, stance: Stance | undefined, clause: Clause) {
     if (key === 'stance') return stance === value
     if (key === 'postReleaseMonth') return a.postMonth === value
     if (key === 'gangTier' || key === 'isWrongful' || key === 'isSnitch') return a.flags[key] === value
+    if (key === 'hasTag') return typeof value === 'string' && hasActiveTag(a, value, month)
+    if (key === 'notHasTag') return typeof value === 'string' && !hasActiveTag(a, value, month)
     const n = values[key.slice(3)]
     return n !== undefined && typeof value === 'number' && (key.startsWith('min') ? n >= value : key.startsWith('max') && n <= value)
   })
 }
-export function eligible(e: GameEvent, a: Actor, stance: Stance, month: number) {
+export function eligible(
+  e: GameEvent,
+  a: Actor,
+  stance: Stance,
+  month: number,
+  tagDefinitions: readonly ConsequenceTagDefinition[] = consequenceTagDefinitions,
+) {
   const phase = phaseOf(a)
   if (e.phase !== phase && !(e.phase === 'ANY' && phase !== 'POST_RELEASE')) return false
   const last = a.recentEventCooldowns[e.id]
   if (last !== undefined && (e.oneTime || month - last < (e.cooldownMonths ?? 1))) return false
-  return matchesConditions(e.conditions,a,stance)
+  if (evaluateEventTags(a, e.id, month, tagDefinitions).locked) return false
+  return matchesConditions(e.conditions,a,stance,month)
 }
-export function matchesConditions(conditions: GameEvent['conditions'], a: Actor, stance?: Stance) {
-  return (conditions.allOf ?? []).every(c => matches(a,stance,c)) && (!conditions.anyOf || conditions.anyOf.some(c => matches(a,stance,c)))
+export function matchesConditions(conditions: GameEvent['conditions'], a: Actor, stance?: Stance, month = 0) {
+  return (conditions.allOf ?? []).every(c => matches(a,stance,c,month)) && (!conditions.anyOf || conditions.anyOf.some(c => matches(a,stance,c,month)))
 }
-export function selectEvent(a: Actor, stance: Stance, month: number, npc: boolean): GameEvent | undefined {
+export function selectEvent(
+  a: Actor,
+  stance: Stance,
+  month: number,
+  npc: boolean,
+  eventPool: readonly GameEvent[] = events,
+  tagDefinitions: readonly ConsequenceTagDefinition[] = consequenceTagDefinitions,
+): GameEvent | undefined {
   const tuning = country(a.countryId).gameplayTuning
-  const pool = events.filter(e => eligible(e,a,stance,month))
+  const pool = eventPool.filter(e => eligible(e,a,stance,month,tagDefinitions))
   const mandatory = pool.filter(e => {
     if (e.priority !== 'MANDATORY') return false
     if (e.id !== 'EVT_SNITCH_EXPOSED') return true
@@ -54,11 +71,18 @@ export function selectEvent(a: Actor, stance: Stance, month: number, npc: boolea
   } else if (random(a) >= (a.status === 'RELEASED' ? .25 : .22)) return
   if (!choices.length) return
   return weighted(choices,e => {
-    if (!(e.tags ?? []).includes('VIOLENCE')) return e.weight
-    return e.weight * (stance === 'LAY_LOW' ? .5 : 1) * tuning.violenceRate
+    const accel = evaluateEventTags(a, e.id, month, tagDefinitions).weightMultiplier
+    if (!(e.tags ?? []).includes('VIOLENCE')) return e.weight * accel
+    return e.weight * accel * (stance === 'LAY_LOW' ? .5 : 1) * tuning.violenceRate
   },a)
 }
-export function resolveChoice(a: Actor, e: GameEvent, choice: Choice, month: number) {
+export function resolveChoice(
+  a: Actor,
+  e: GameEvent,
+  choice: Choice,
+  month: number,
+  tagDefinitions: readonly ConsequenceTagDefinition[] = consequenceTagDefinitions,
+) {
   const effects = choice.effects
   const stats = { ...effects.stats }
   if (choice.dynamicCost && stats.funds && stats.funds < 0) stats.funds = -choiceActualCost(choice, a.countryId)
@@ -112,6 +136,7 @@ export function resolveChoice(a: Actor, e: GameEvent, choice: Choice, month: num
   }
   a.recentEventCooldowns[e.id] = month
   a.majorEvents.push({month,title:e.title,text,eventId:e.id})
+  applyChoiceTags(a, choice.tags, e.id, choice.text, month, tagDefinitions)
   assess(a)
   return text
 }

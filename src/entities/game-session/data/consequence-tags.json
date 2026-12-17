@@ -1,0 +1,155 @@
+[
+  {
+    "id": "VIOLENT_REPUTATION",
+    "name": "Danh tiếng bạo lực",
+    "description": "Từng tham gia xô xát hoặc bạo loạn, dễ bị quản giáo để ý và nhóm khác dè chừng.",
+    "defaultDurationMonths": 12,
+    "defaultIntensity": 1,
+    "affects": {
+      "events": {
+        "lock": [],
+        "unlock": [],
+        "accelerate": ["EVT_RIOT_01", "EVT_GANG_01"]
+      },
+      "npcReactions": ["Quản giáo giám sát chặt hơn", "Phạm nhân khác giữ khoảng cách"]
+    }
+  },
+  {
+    "id": "SNITCH_KNOWN",
+    "name": "Bị xem là chỉ điểm",
+    "description": "Bị nghi ngờ hoặc lộ vai trò tai mắt cho quản giáo, đối mặt nguy cơ bị trả thù.",
+    "defaultDurationMonths": null,
+    "defaultIntensity": 2,
+    "affects": {
+      "events": {
+        "lock": ["EVT_GANG_02", "EVT_GANG_03"],
+        "unlock": [],
+        "accelerate": ["EVT_SNITCH_EXPOSED"]
+      },
+      "npcReactions": ["Băng nhóm tẩy chay", "Nguy cơ bị cô lập hoặc tấn công"]
+    }
+  },
+  {
+    "id": "GANG_MEMBER",
+    "name": "Thành viên băng đảng",
+    "description": "Đang nằm trong hệ thống băng nhóm khu giam giữ.",
+    "defaultDurationMonths": null,
+    "defaultIntensity": 1,
+    "affects": {
+      "events": {
+        "lock": [],
+        "unlock": ["EVT_GANG_02", "EVT_GANG_03"],
+        "accelerate": ["EVT_GANG_02"]
+      },
+      "npcReactions": ["Có chỗ dựa trong khu giam", "Bị cuốn vào xung đột phe nhóm"]
+    }
+  },
+  {
+    "id": "BETRAYER",
+    "name": "Mang tiếng phản bội",
+    "description": "Từng phản bội thỏa thuận hoặc đồng bọn trong trại.",
+    "defaultDurationMonths": null,
+    "defaultIntensity": 2,
+    "affects": {
+      "events": {
+        "lock": ["EVT_GANG_01", "EVT_GANG_02", "EVT_GANG_03"],
+        "unlock": [],
+        "accelerate": ["EVT_RIOT_01"]
+      },
+      "npcReactions": ["Mất uy tín với các nhóm phạm nhân"]
+    }
+  },
+  {
+    "id": "RIOT_LEADER",
+    "name": "Liên quan vụ nổi loạn",
+    "description": "Bị ghi nhận đứng đầu hoặc kích động bạo loạn trong trại giam.",
+    "defaultDurationMonths": 12,
+    "defaultIntensity": 2,
+    "affects": {
+      "events": {
+        "lock": ["EVT_VN_AMNESTY"],
+        "unlock": [],
+        "accelerate": ["EVT_ESC_01"]
+      },
+      "npcReactions": ["Bị đưa vào danh sách theo dõi an ninh đặc biệt"]
+    }
+  },
+  {
+    "id": "REFORM_EDUCATED",
+    "name": "Hoàn thành chương trình giáo dục",
+    "description": "Đã tham gia và hoàn tất lớp học tập, giáo dục hoặc hướng nghiệp trong trại.",
+    "defaultDurationMonths": null,
+    "defaultIntensity": 1,
+    "affects": {
+      "events": {
+        "lock": [],
+        "unlock": [],
+        "accelerate": ["EVT_VN_AMNESTY"]
+      },
+      "npcReactions": ["Cán bộ đánh giá tích cực thái độ cải tạo"],
+      "statModifiers": {
+        "rehabPerMonth": 1
+      }
+    }
+  },
+  {
+    "id": "TRUSTED_INMATE",
+    "name": "Được tin tưởng",
+    "description": "Giữ thái độ ôn hòa, đáng tin cậy trong sinh hoạt tập thể.",
+    "defaultDurationMonths": 18,
+    "defaultIntensity": 1,
+    "affects": {
+      "events": {
+        "lock": [],
+        "unlock": [],
+        "accelerate": ["EVT_VN_AMNESTY"]
+      },
+      "npcReactions": ["Ít bị kiểm tra gắt gao", "Dễ tiếp cận công việc nhẹ hơn"]
+    }
+  },
+  {
+    "id": "GOOD_CONDUCT",
+    "name": "Lịch sử chấp hành tốt",
+    "description": "Chấp hành nội quy ổn định; giữ đến khi phát sinh vi phạm kỷ luật (strike) mới.",
+    "defaultDurationMonths": null,
+    "defaultIntensity": 1,
+    "affects": {
+      "events": {
+        "lock": [],
+        "unlock": [],
+        "accelerate": ["EVT_VN_AMNESTY"]
+      },
+      "npcReactions": ["Hồ sơ thi đua cải tạo có điểm cộng"]
+    }
+  },
+  {
+    "id": "FAMILY_ALIENATED",
+    "name": "Gia đình rạn nứt",
+    "description": "Quan hệ với gia đình bên ngoài đang nguội lạnh hoặc gián đoạn.",
+    "defaultDurationMonths": 24,
+    "defaultIntensity": 1,
+    "affects": {
+      "events": {
+        "lock": [],
+        "unlock": [],
+        "accelerate": ["EVT_FAM_02"]
+      },
+      "npcReactions": ["Thiếu nguồn động viên tinh thần từ bên ngoài"]
+    }
+  },
+  {
+    "id": "FORMER_GANG_MEMBER",
+    "name": "Từng thuộc băng đảng",
+    "description": "Đã từng gia nhập băng nhóm nhưng rời bỏ.",
+    "defaultDurationMonths": null,
+    "defaultIntensity": 1,
+    "affects": {
+      "events": {
+        "lock": ["EVT_GANG_02", "EVT_GANG_03"],
+        "unlock": [],
+        "accelerate": []
+      },
+      "npcReactions": ["Hồ sơ an ninh vẫn lưu vết quá khứ băng nhóm"]
+    }
+  }
+]

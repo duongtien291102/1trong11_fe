@@ -26,7 +26,7 @@ const eventSchema = z.object({
 }).passthrough()
 
 const catalogSchema = z.object({
-  version: z.literal('2.4-draft'),
+  version: z.literal('2.4'),
   countries: z.array(z.record(z.string(), z.unknown())).length(4),
   crimes: z.array(z.record(z.string(), z.unknown())).length(30),
   events: z.array(eventSchema).length(49),

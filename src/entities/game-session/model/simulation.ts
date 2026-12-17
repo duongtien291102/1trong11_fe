@@ -1,0 +1,325 @@
+import { country, events, ids, policy } from './catalog.ts'
+import { choiceActualCost, resolveChoice, selectEvent } from './events.ts'
+import { factFor } from './facts.ts'
+import { applyMonthlyEvents } from './monthlyEvents.ts'
+import { monthlyEntry } from './monthlyJournal.ts'
+import { migrateRngState, nextRNG, random } from './random.ts'
+import { assess, changeStats, outsideMonth, phaseOf, prisonMonth, purchase } from './rules.ts'
+import { applyChoiceTags, consequenceTagDefinitions, processExpiredTags } from './tag-engine.ts'
+import {
+  ENDING_PRIORITY,
+  type Actor,
+  type ContentDefinitions,
+  type CountryId,
+  type Ending,
+  type FactGroup,
+  type GameEvent,
+  type PlayerAction,
+  type Run,
+  type SimulationPhase,
+  type SimulationResult,
+  type Stance,
+} from './types.ts'
+
+function watch(a: Actor): string {
+  return [a.flags.gangTier, a.flags.isSnitch, a.flags.strikes, a.flags.solitaryMonths].join('/')
+}
+
+function stopReason(a: Actor, previousFlags: string): string {
+  if (a.stats.health < 25) return 'Sức khỏe dưới 25.'
+  if (a.stats.sanity < 25) return 'Tinh thần dưới 25.'
+  if (a.stats.funds < 0) return 'Tiền lưu ký đang âm.'
+  if (previousFlags !== watch(a)) return 'Cấp băng nhóm, tình trạng chỉ điểm hoặc kỷ luật vừa thay đổi.'
+  return ''
+}
+
+function resolveNpcPolicyLocal(countryId: CountryId) {
+  const base = policy.default
+  const override = (policy.overrides as Record<string, Record<string, unknown>>)[countryId]
+  if (!override) return { ...base }
+  const merged: Record<string, unknown> = { ...base }
+  for (const [k, v] of Object.entries(override)) {
+    if (k in base) merged[k] = v
+  }
+  return merged as typeof base
+}
+
+function npcStep(a: Actor, month: number, first: boolean) {
+  if (a.status !== 'IN_PRISON' && a.status !== 'RELEASED') return
+  if (a.status === 'RELEASED' && a.postMonth >= 36) return
+  const rules = resolveNpcPolicyLocal(a.countryId)
+  const inSolitary = a.flags.solitaryMonths > 0
+  const stance = (
+    a.stats.health < 50
+      ? rules.stanceIfHealthBelow50
+      : a.stats.funds < 40
+        ? rules.stanceIfFundsBelow40
+        : rules.stanceDefault
+  ) as Stance
+  if (a.status === 'IN_PRISON') {
+    if (rules.healIfHealthBelow40AndFundsGte60 && a.stats.health < 40 && a.stats.funds >= 60) {
+      purchase(a, 'medicine', month)
+    }
+    prisonMonth(a, stance, first, text => a.majorEvents.push({ month, title: 'Xét tiến trình', text }))
+  } else {
+    outsideMonth(a)
+  }
+  assess(a)
+  applyMonthlyEvents(a, month, inSolitary ? undefined : stance)
+  if (a.status !== 'RELEASED' && a.status !== 'IN_PRISON') return
+  const event = selectEvent(a, stance, month, rules.annualMajorEventFromPreferredTags)
+  if (event && event.choices.length > 0) {
+    resolveChoice(a, event, event.choices[Math.floor(random(a) * event.choices.length)]!, month)
+  }
+}
+
+function hasValidChoice(event: GameEvent, actor: Actor): boolean {
+  if (!event.choices.length) return false
+  return event.choices.some(c => !c.dynamicCost || actor.stats.funds >= choiceActualCost(c, actor.countryId))
+}
+
+function syncActorRng(run: Run) {
+  const baseSeed = run.player.rng
+  if (!run.player.rngState) {
+    run.player.rngState = migrateRngState(baseSeed)
+  } else if (run.player.rngState.seed !== baseSeed) {
+    run.player.rngState = { seed: baseSeed >>> 0, counter: run.player.rngState.counter + 1 }
+  }
+  run.rngState = { ...run.player.rngState }
+}
+
+function checkEndingStep(run: Run): SimulationPhase {
+  run.currentPhase = 'CHECKING_END_CONDITION'
+  const p = run.player
+  const candidates: Ending[] = []
+  if (p.status === 'EXONERATED') candidates.push('EXONERATED')
+  if (p.stats.health <= 0 || p.status === 'DECEASED') candidates.push('DECEASED')
+  if (p.status === 'ESCAPED') candidates.push('ESCAPED')
+  if (p.status === 'KINGPIN') candidates.push('KINGPIN')
+  if (p.status === 'RECIDIVIST') candidates.push('RECIDIVIST')
+  if (p.status === 'REHABILITATED' || (p.status === 'RELEASED' && p.postMonth >= 36 && !run.pending)) {
+    candidates.push('REHABILITATED')
+  }
+  assess(p)
+  if (p.status !== 'RELEASED' && p.status !== 'IN_PRISON' && !candidates.includes(p.status)) {
+    candidates.push(p.status)
+  }
+  if (candidates.length > 0) {
+    const resolved = ENDING_PRIORITY.find(e => candidates.includes(e)) ?? candidates[0]!
+    p.status = resolved
+    run.ending = resolved
+    run.pending = null
+    run.pendingEventId = null
+    run.pendingChoiceId = null
+    run.pendingReflection = null
+    run.microEventLog = []
+    run.pauseReason = 'Ván đã kết thúc.'
+    run.meta = { isFirstRun: false, hasCompletedRun: true, unlockedCountries: [...ids] }
+    run.currentPhase = 'ENDING'
+    return 'ENDING'
+  }
+  run.currentPhase = 'WAITING_FOR_STANCE'
+  return 'WAITING_FOR_STANCE'
+}
+
+function applyPendingEffects(run: Run) {
+  if (!run.pendingEffects?.length) return
+  const due = run.pendingEffects.filter(e => e.triggerMonth <= run.currentMonth)
+  if (!due.length) return
+  run.pendingEffects = run.pendingEffects.filter(e => e.triggerMonth > run.currentMonth)
+  for (const item of due) {
+    if (item.effects.stats) changeStats(run.player, item.effects.stats)
+  }
+}
+
+export function defaultContent(): ContentDefinitions {
+  return { events, tagDefinitions: consequenceTagDefinitions }
+}
+
+export function resolveMonth(
+  state: Run,
+  action: PlayerAction,
+  content: ContentDefinitions,
+): SimulationResult {
+  const run = structuredClone(state)
+  syncActorRng(run)
+
+  // Step 1: Immediate death / ending check (BUG-09 & BUG-06)
+  if (run.ending || run.player.stats.health <= 0 || run.currentPhase === 'ENDING') {
+    const phase = checkEndingStep(run)
+    if (action.type === 'ADVANCE_MONTH' && run.ending) {
+      return { success: false, state: run, phase, error: 'Simulation already ended.' }
+    }
+    return { success: true, state: run, phase }
+  }
+
+  if (action.type === 'CHOOSE_EVENT_CHOICE') {
+    if (run.pending !== action.eventId || run.currentMonth !== action.month) {
+      return { success: false, state: run, phase: run.currentPhase ?? 'WAITING_FOR_STANCE', error: 'No matching pending event.' }
+    }
+    const event = content.events.find(e => e.id === action.eventId)
+    const choice = event?.choices[action.choiceIndex]
+    if (!event || !choice) {
+      return { success: false, state: run, phase: run.currentPhase ?? 'WAITING_FOR_EVENT_CHOICE', error: 'Invalid event choice.' }
+    }
+    if (choice.dynamicCost && run.player.stats.funds < choiceActualCost(choice, run.player.countryId)) {
+      return { success: false, state: run, phase: 'WAITING_FOR_EVENT_CHOICE', error: 'Insufficient funds for dynamicCost choice.' }
+    }
+
+    run.currentPhase = 'APPLYING_CONSEQUENCES'
+    run.pendingChoiceId = `${action.eventId}:${action.choiceIndex}`
+    const p = run.player
+    const before = watch(p)
+    const strikesBefore = p.flags.strikes
+    const prison = p.status === 'IN_PRISON'
+    const outcome = resolveChoice(p, event, choice, action.month, content.tagDefinitions)
+    if (p.flags.strikes > strikesBefore) {
+      applyChoiceTags(p, { remove: ['GOOD_CONDUCT'] }, event.id, 'strike-penalty', action.month, content.tagDefinitions)
+    }
+
+    run.pending = null
+    run.pendingEventId = null
+    run.pendingChoiceId = null
+    run.eventLog.push({ month: action.month, title: event.title, text: outcome, eventId: event.id })
+    run.pauseReason = stopReason(p, before)
+
+    if (prison && p.status === 'RELEASED') {
+      run.phase = 'POST_RELEASE'
+      run.pending = 'EVT_POST_00'
+      run.pendingEventId = 'EVT_POST_00'
+      run.pauseReason = 'Mãn hạn · ngày đầu tự do.'
+      run.eventLog.push({ month: run.currentMonth, title: 'Mãn hạn', text: 'Bắt đầu 36 tháng tái hòa nhập.' })
+    }
+
+    run.currentPhase = 'MONTH_SUMMARY'
+    if (run.pending) {
+      syncActorRng(run)
+      run.currentPhase = 'WAITING_FOR_EVENT_CHOICE'
+      return { success: true, state: run, phase: 'WAITING_FOR_EVENT_CHOICE' }
+    }
+
+    const phase = checkEndingStep(run)
+    if (!run.ending && !run.pending) {
+      const done = run.completedReflections ?? []
+      if (action.eventId.startsWith('EVT_CELL_') && action.eventId.endsWith('_03') && !done.includes('MONTH_3')) {
+        run.pendingReflection = 'MONTH_3'
+      } else if (action.eventId === 'EVT_POST_00' && !done.includes('RELEASE')) {
+        run.pendingReflection = 'RELEASE'
+      }
+    }
+    if (run.ending || run.currentMonth % 6 === 0) {
+      run.comparison = structuredClone([run.player, ...run.npcs])
+      run.comparisonMonth = run.currentMonth
+    }
+    syncActorRng(run)
+    return { success: true, state: run, phase }
+  }
+
+  // BUG-14: Reject duplicate resolve for the same month or while waiting for choice
+  if (run.pending) {
+    return { success: false, state: run, phase: 'WAITING_FOR_EVENT_CHOICE', error: 'Waiting for pending event choice.' }
+  }
+  const targetMonth = action.month ?? run.currentMonth + 1
+  if (run.lastResolvedMonth !== undefined && targetMonth <= run.lastResolvedMonth) {
+    return {
+      success: false,
+      state: run,
+      phase: run.currentPhase ?? 'WAITING_FOR_STANCE',
+      error: `Month ${targetMonth} already resolved (last: ${run.lastResolvedMonth})`,
+    }
+  }
+  if (run.currentPhase === 'MONTH_SUMMARY' || run.currentPhase === 'CHECKING_END_CONDITION') {
+    return { success: false, state: run, phase: run.currentPhase, error: 'Current month already in summary/end check.' }
+  }
+
+  // Step 2: Month started + due pending effects (tag expiry integrated in Step 6)
+  run.currentPhase = 'MONTH_STARTED'
+  if (action.stance && run.player.flags.solitaryMonths === 0 && run.player.status === 'IN_PRISON') {
+    run.currentStance = action.stance
+  }
+  run.pauseReason = ''
+  run.currentMonth = targetMonth
+  processExpiredTags(run.player, targetMonth)
+  applyPendingEffects(run)
+
+  // Step 3: Stance & monthly baseline changes
+  run.currentPhase = 'SIMULATION_PROCESSING'
+  const p = run.player
+  const before = watch(p)
+  const strikesBefore = p.flags.strikes
+  const prison = p.status === 'IN_PRISON'
+  const previousStats = { ...p.stats }
+  const inSolitary = p.flags.solitaryMonths > 0
+  const month = run.currentMonth
+  const log = (text: string) => run.eventLog.push({ month, title: 'Tiến trình', text })
+
+  if (prison) prisonMonth(p, run.currentStance, run.meta.isFirstRun, log)
+  else outsideMonth(p)
+  assess(p)
+
+  // Step 4: NPC monthly updates
+  for (const npc of run.npcs) npcStep(npc, month, run.meta.isFirstRun)
+
+  if (p.status === 'IN_PRISON' || p.status === 'RELEASED') {
+    run.phase = phaseOf(p)
+    if (prison && p.status === 'RELEASED') {
+      run.phase = 'POST_RELEASE'
+      run.pending = 'EVT_POST_00'
+      run.pendingEventId = 'EVT_POST_00'
+      run.pauseReason = 'Mãn hạn · ngày đầu tự do.'
+      run.eventLog.push({ month, title: 'Mãn hạn', text: 'Bắt đầu 36 tháng tái hòa nhập.' })
+    } else {
+      // Step 5: Main event selection
+      const selected = selectEvent(p, run.currentStance, month, false, content.events, content.tagDefinitions)
+      // Step 6: Wait for player choice (skip if event has no valid choice — BUG-02)
+      if (selected && hasValidChoice(selected, p)) {
+        run.pending = selected.id
+        run.pendingEventId = selected.id
+        run.pauseReason = selected.title
+      } else {
+        // Step 7: Monthly quiet-month events (at most 1 entry per month)
+        const groups: FactGroup[] = p.status === 'IN_PRISON' ? ['POPULATION', 'PRISON_LIFE', 'LEGAL'] : ['REINTEGRATION', 'LEGAL']
+        const group = groups[Math.floor(month / 6) % groups.length]!
+        if (month % 6 === 0 && factFor(p.countryId, group).verified) {
+          run.eventLog.push({ month, title: 'Dữ liệu đối chiếu', text: group, kind: 'fact' })
+        } else if (prison) {
+          const monthly = applyMonthlyEvents(p, month, inSolitary ? undefined : run.currentStance)
+          if (monthly.length > 0) run.microEventLog.push(...monthly)
+          else run.eventLog.push(monthlyEntry(run, previousStats, prison, inSolitary))
+        } else {
+          run.eventLog.push(monthlyEntry(run, previousStats, prison, inSolitary))
+        }
+        run.pauseReason = stopReason(p, before)
+      }
+    }
+  }
+
+  // Step 8: Month summary & Step 9: Ending check & Step 10: Persist lastResolvedMonth + RNG state
+  if (p.flags.strikes > strikesBefore) {
+    applyChoiceTags(p, { remove: ['GOOD_CONDUCT'] }, 'SYSTEM_STRIKE', 'strike-penalty', month, content.tagDefinitions)
+  }
+  run.currentPhase = 'MONTH_SUMMARY'
+  run.lastResolvedMonth = month
+  if (run.pending) {
+    if (month % 6 === 0) {
+      run.comparison = structuredClone([run.player, ...run.npcs])
+      run.comparisonMonth = month
+    }
+    syncActorRng(run)
+    run.currentPhase = 'WAITING_FOR_EVENT_CHOICE'
+    return { success: true, state: run, phase: 'WAITING_FOR_EVENT_CHOICE' }
+  }
+
+  const finalPhase = checkEndingStep(run)
+  if (month % 6 === 0 || run.ending) {
+    run.comparison = structuredClone([run.player, ...run.npcs])
+    run.comparisonMonth = month
+  }
+  // Ensure rngState tracks at least one deterministic step if no random() was consumed
+  if (!run.player.rngState) {
+    const stepped = nextRNG(migrateRngState(run.player.rng))
+    run.player.rngState = stepped.nextState
+  }
+  syncActorRng(run)
+  return { success: true, state: run, phase: finalPhase }
+}
