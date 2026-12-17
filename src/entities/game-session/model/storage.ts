@@ -69,8 +69,16 @@ const pendingEffectSchema = z.object({
   }),
   sourceEventId: z.string(),
 })
+const autoCanteenSchema = z.object({
+  enabled: z.boolean(),
+  medicine: z.boolean(),
+  medicineBelow: z.number().int().min(10).max(95),
+  letter: z.boolean(),
+  lawyer: z.boolean(),
+  discipline: z.boolean(),
+})
 const runSchema = z.object({
-  version:z.literal('2.4'),seed:z.string(),meta:metaSchema,settings:z.object({showRealWorldFacts:z.boolean()}),
+  version:z.literal('2.4'),seed:z.string(),meta:metaSchema,settings:z.object({showRealWorldFacts:z.boolean(),autoCanteen:autoCanteenSchema.optional()}),
   player:actorWithRng,npcs:z.array(actorWithRng).length(3),currentMonth:integer,currentStance:z.enum(['HARD_LABOR','TRAIN_STUDY','SOCIALIZE','LAY_LOW']),
   phase:z.enum(['EARLY','MID','LATE','POST_RELEASE']),comparison:z.array(actorWithRng).length(4),comparisonMonth:integer,
   pending:z.string().refine(k => Boolean(eventById(k))).nullable(),ending:ending.nullable(),

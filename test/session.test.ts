@@ -263,3 +263,50 @@ test('finished runs are archived into history, updated with finalReflection, and
   assert.equal(s2.getState().history.length, 1)
   assert.equal(s2.getState().history[0]?.seed, 'seed-history-1')
 })
+
+test('autoCanteen purchases medicine when enabled and health is below threshold', () => {
+  const session = createGameSession()
+  session.getState().start('Quang', undefined, 'seed-auto-canteen')
+  session.setState(s => ({
+    ...s,
+    status: 'running',
+    run: {
+      ...s.run!,
+      pending: null,
+      pauseReason: '',
+      player: { ...s.run!.player, stats: { ...s.run!.player.stats, health: 35, funds: 80 } },
+    },
+  }))
+
+  session.getState().setAutoCanteen({ enabled: true, medicine: true, medicineBelow: 45, discipline: false, letter: false, lawyer: false })
+  assert.equal(session.getState().run?.settings.autoCanteen?.enabled, true)
+
+  session.getState().advanceMonth()
+  const run = session.getState().run!
+  assert.equal(run.player.spentMonth, 1)
+  assert.ok(run.eventLog.some(e => e.month === 1 && e.title === 'Tự động chi tiêu'))
+
+  // Lawyer should not be auto-purchased on release month (sentenceRemaining <= 1) or during solitary
+  const s2 = createGameSession()
+  s2.getState().start('Huy', undefined, 'seed-auto-lawyer-guard')
+  s2.setState(s => ({
+    ...s,
+    status: 'running',
+    run: {
+      ...s.run!,
+      pending: null,
+      pauseReason: '',
+      player: {
+        ...s.run!.player,
+        served: 11,
+        sentenceTotal: 12,
+        sentenceRemaining: 1,
+        stats: { ...s.run!.player.stats, health: 90, funds: 200 },
+      },
+    },
+  }))
+  s2.getState().setAutoCanteen({ enabled: true, medicine: false, discipline: false, letter: false, lawyer: true })
+  s2.getState().advanceMonth()
+  assert.equal(s2.getState().run!.player.lawyerBonus, 0)
+  assert.ok(!s2.getState().run!.eventLog.some(e => e.title === 'Tự động chi tiêu'))
+})

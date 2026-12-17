@@ -93,9 +93,17 @@ export interface Actor {
   tags?: PlayerTagState[]
 }
 export type ReflectionMilestone = 'INTAKE' | 'MONTH_3' | 'RELEASE'
+export interface AutoCanteenSettings {
+  enabled: boolean
+  medicine: boolean
+  medicineBelow: number
+  letter: boolean
+  lawyer: boolean
+  discipline: boolean
+}
 export interface Meta { isFirstRun: boolean; hasCompletedRun: boolean; unlockedCountries: CountryId[] }
 export interface Run {
-  version: '2.4'; seed: string; meta: Meta; settings: { showRealWorldFacts: boolean }
+  version: '2.4'; seed: string; meta: Meta; settings: { showRealWorldFacts: boolean; autoCanteen?: AutoCanteenSettings }
   currentMonth: number; currentStance: Stance; phase: Phase; player: Actor; npcs: Actor[]
   comparison: Actor[]; comparisonMonth: number; pending: string | null; ending: Ending | null
   currentPhase?: SimulationPhase

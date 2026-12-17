@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
-import { formatFunds, gameSession, purchaseAllowed, purchases, type Actor, type Purchase } from '../../../entities/game-session'
+import { clamp, defaultAutoCanteen, formatFunds, gameSession, purchaseAllowed, purchases, type Actor, type Purchase } from '../../../entities/game-session'
 import './actions.css'
 
 const purchaseOrder: Purchase[] = ['medicine', 'letter', 'lawyer', 'discipline']
@@ -26,9 +27,17 @@ function disabledReason(p: Actor, action: Purchase, month: number, pending: stri
 
 export function CanteenActions() {
   const run = useStore(gameSession, s => s.run)
+  const auto = run?.settings.autoCanteen ?? defaultAutoCanteen()
+  const [thresholdInput, setThresholdInput] = useState(String(auto.medicineBelow))
+
+  useEffect(() => {
+    setThresholdInput(String(auto.medicineBelow))
+  }, [auto.medicineBelow])
+
   if (!run || run.player.status !== 'IN_PRISON') return null
   const p = run.player
   const spentThisMonth = p.spentMonth === run.currentMonth
+  const updateAuto = gameSession.getState().setAutoCanteen
 
   return (
     <section className="card action-panel" aria-labelledby="canteen-heading">
@@ -58,6 +67,99 @@ export function CanteenActions() {
             </button>
           )
         })}
+      </div>
+
+      <div className="auto-canteen">
+        <div className="auto-canteen-head">
+          <label className="auto-canteen-toggle">
+            <input
+              type="checkbox"
+              checked={auto.enabled}
+              disabled={Boolean(run.ending)}
+              onChange={e => updateAuto({ enabled: e.target.checked })}
+            />
+            <strong>Tự động chi</strong>
+          </label>
+          <span className="auto-canteen-hint">Tối đa 1 món/tháng khi đủ tiền</span>
+        </div>
+
+        <fieldset className="auto-canteen-options" disabled={!auto.enabled || Boolean(run.ending)}>
+          <legend className="sr-only">Tùy chọn tự động chi Canteen</legend>
+
+          <label className="auto-opt">
+            <input
+              type="checkbox"
+              checked={auto.medicine}
+              onChange={e => updateAuto({ medicine: e.target.checked })}
+            />
+            <span className="auto-opt-text">
+              <strong>Thuốc bổ</strong> (khi sức khỏe dưới{' '}
+              <input
+                type="number"
+                className="auto-num"
+                aria-label="Ngưỡng sức khỏe tự mua thuốc bổ"
+                min={10}
+                max={95}
+                step={5}
+                value={thresholdInput}
+                onChange={e => {
+                  const raw = e.target.value
+                  setThresholdInput(raw)
+                  const val = Number(raw)
+                  if (raw !== '' && !Number.isNaN(val) && val >= 10 && val <= 95) {
+                    updateAuto({ medicineBelow: val })
+                  }
+                }}
+                onBlur={() => {
+                  const parsed = Number(thresholdInput)
+                  const next = thresholdInput === '' || Number.isNaN(parsed)
+                    ? auto.medicineBelow
+                    : Math.round(clamp(parsed, 10, 95))
+                  updateAuto({ medicineBelow: next })
+                  setThresholdInput(String(next))
+                }}
+              />
+              )
+            </span>
+          </label>
+
+          <label className={`auto-opt${p.countryId === 'NO' ? ' locked' : ''}`}>
+            <input
+              type="checkbox"
+              checked={auto.discipline && p.countryId !== 'NO'}
+              disabled={p.countryId === 'NO'}
+              onChange={e => updateAuto({ discipline: e.target.checked })}
+            />
+            <span className="auto-opt-text">
+              <strong>Chạy điểm (−1 vi phạm)</strong>{' '}
+              {p.countryId === 'NO' ? '(Không áp dụng tại Na Uy)' : '(khi có ≥ 1 vi phạm kỷ luật)'}
+            </span>
+          </label>
+
+          <label className={`auto-opt${p.countryId === 'SV' ? ' locked' : ''}`}>
+            <input
+              type="checkbox"
+              checked={auto.letter && p.countryId !== 'SV'}
+              disabled={p.countryId === 'SV'}
+              onChange={e => updateAuto({ letter: e.target.checked })}
+            />
+            <span className="auto-opt-text">
+              <strong>Gửi thư (+1 hậu phương)</strong>{' '}
+              {p.countryId === 'SV' ? '(Bị khóa tại El Salvador)' : '(khi hậu phương dưới mức 3)'}
+            </span>
+          </label>
+
+          <label className="auto-opt">
+            <input
+              type="checkbox"
+              checked={auto.lawyer}
+              onChange={e => updateAuto({ lawyer: e.target.checked })}
+            />
+            <span className="auto-opt-text">
+              <strong>Tư vấn luật (+5% kỳ xét)</strong> (trước kỳ xét giảm án định kỳ mỗi 12 tháng)
+            </span>
+          </label>
+        </fieldset>
       </div>
     </section>
   )

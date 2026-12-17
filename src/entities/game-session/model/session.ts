@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla'
-import type { CountryId, Meta, Purchase, ReflectionMilestone, Run, Stance } from './types.ts'
+import type { AutoCanteenSettings, CountryId, Meta, Purchase, ReflectionMilestone, Run, Stance } from './types.ts'
 import { advance, autoSpeed, buy, choose } from './engine.ts'
+import { clamp, defaultAutoCanteen } from './rules.ts'
 import { defaultMeta, spawn } from './spawn.ts'
 import { loadHistory, loadSession, metaKey, saveHistory, saveKey } from './storage.ts'
 
@@ -12,7 +13,7 @@ interface GameSession {
   start:(name?:string,requested?:CountryId,seed?:string) => void
   nextRun:() => void; abandonRun:() => void; play:() => void; pause:() => void; advanceMonth:() => void; setSpeed:(s:Speed) => void
   setStance:(s:Stance) => void; buy:(action:Purchase) => void; choose:(id:string,index:number,month:number) => void
-  setFacts:(enabled:boolean) => void; note:(text:string) => void
+  setFacts:(enabled:boolean) => void; setAutoCanteen:(patch:Partial<AutoCanteenSettings>) => void; note:(text:string) => void
   openReflection:(milestone:ReflectionMilestone) => void
   submitReflection:(text:string) => void
   setFinalReflection:(text:string) => void
@@ -69,6 +70,13 @@ export function createGameSession(storage?: Storage) {
       buy(action) { update(r => buy(r,action),'tick') },
       choose(id,index,month) { update(r => choose(r,id,index,month),'resume') },
       setFacts(enabled) { update(r => { r.settings.showRealWorldFacts = enabled }) },
+      setAutoCanteen(patch) { update(r => {
+        if (r.ending) return false
+        const current = r.settings.autoCanteen ?? defaultAutoCanteen()
+        const next: AutoCanteenSettings = { ...current, ...patch }
+        next.medicineBelow = Math.round(clamp(next.medicineBelow, 10, 95))
+        r.settings.autoCanteen = next
+      }) },
       note(text) { update(r => {
         if (r.ending || !text.trim()) return false
         r.eventLog.push({month:r.currentMonth,title:'Ghi chú',text:text.trim().slice(0,800),kind:'note'})
