@@ -18,7 +18,7 @@ export {
   archetypeLabels,
   comparisonNotice,
 } from './model/catalog'
-export { purchaseAllowed, phaseOf, clamp, getDominantArchetype, defaultArchetypeScores } from './model/rules'
+export { purchaseAllowed, phaseOf, clamp, getDominantArchetype, defaultArchetypeScores, defaultAutoCanteen } from './model/rules'
 export { endingLabel, isPeacemaker, resolveNpcPolicy } from './model/engine'
 export { choiceActualCost } from './model/events'
 export { factFor } from './model/facts'
@@ -45,4 +45,5 @@ export type {
   Archetype,
   ArchetypeScores,
   ReflectionMilestone,
+  AutoCanteenSettings,
 } from './model/types'

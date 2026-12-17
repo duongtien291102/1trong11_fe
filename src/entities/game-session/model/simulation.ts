@@ -1,20 +1,23 @@
-import { country, events, ids, policy } from './catalog.ts'
+import { country, events, ids, policy, purchases } from './catalog.ts'
+import { formatFunds } from './currency.ts'
 import { choiceActualCost, resolveChoice, selectEvent } from './events.ts'
 import { factFor } from './facts.ts'
 import { applyMonthlyEvents } from './monthlyEvents.ts'
 import { monthlyEntry } from './monthlyJournal.ts'
 import { migrateRngState, nextRNG, random } from './random.ts'
-import { assess, changeStats, outsideMonth, phaseOf, prisonMonth, purchase } from './rules.ts'
+import { assess, changeStats, outsideMonth, phaseOf, prisonMonth, purchase, purchaseAllowed } from './rules.ts'
 import { applyChoiceTags, consequenceTagDefinitions, processExpiredTags } from './tag-engine.ts'
 import {
   ENDING_PRIORITY,
   type Actor,
+  type AutoCanteenSettings,
   type ContentDefinitions,
   type CountryId,
   type Ending,
   type FactGroup,
   type GameEvent,
   type PlayerAction,
+  type Purchase,
   type Run,
   type SimulationPhase,
   type SimulationResult,
@@ -120,6 +123,20 @@ function checkEndingStep(run: Run): SimulationPhase {
   }
   run.currentPhase = 'WAITING_FOR_STANCE'
   return 'WAITING_FOR_STANCE'
+}
+
+function pickAutoCanteen(a: Actor, cfg: AutoCanteenSettings | undefined, month: number): Purchase | null {
+  if (!cfg?.enabled || a.status !== 'IN_PRISON') return null
+  if (cfg.medicine && a.stats.health < cfg.medicineBelow && purchaseAllowed(a, 'medicine', month)) return 'medicine'
+  if (cfg.discipline && a.flags.strikes > 0 && purchaseAllowed(a, 'discipline', month)) return 'discipline'
+  if (cfg.letter && a.flags.familySupport < 3 && purchaseAllowed(a, 'letter', month)) return 'letter'
+  const upcomingReview =
+    a.sentenceRemaining > 1 &&
+    a.flags.solitaryMonths === 0 &&
+    (a.served + 1) % 12 === 0 &&
+    (a.served + 1) / a.sentenceTotal >= country(a.countryId).gameplayTuning.minSentenceRatioForReview
+  if (cfg.lawyer && upcomingReview && purchaseAllowed(a, 'lawyer', month)) return 'lawyer'
+  return null
 }
 
 function applyPendingEffects(run: Run) {
@@ -253,8 +270,17 @@ export function resolveMonth(
   const month = run.currentMonth
   const log = (text: string) => run.eventLog.push({ month, title: 'Tiến trình', text })
 
-  if (prison) prisonMonth(p, run.currentStance, run.meta.isFirstRun, log)
-  else outsideMonth(p)
+  if (prison) {
+    const autoAction = pickAutoCanteen(p, run.settings.autoCanteen, month)
+    if (autoAction && purchase(p, autoAction, month)) {
+      run.eventLog.push({
+        month,
+        title: 'Tự động chi tiêu',
+        text: `${purchases[autoAction].name} · ${formatFunds(-purchases[autoAction].cost, p.countryId)}`,
+      })
+    }
+    prisonMonth(p, run.currentStance, run.meta.isFirstRun, log)
+  } else outsideMonth(p)
   assess(p)
 
   // Step 4: NPC monthly updates

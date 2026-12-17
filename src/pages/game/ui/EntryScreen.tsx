@@ -4,6 +4,7 @@ import { baseMonthMs, country, crime, endingLabel, endings, gameSession, speeds,
 import { SpeedPicker } from '../../../features/session-playback'
 import { SummaryCard } from '../../../widgets/summary-card'
 import logoImg from '../assets/logo.webp'
+import { InstructionModal } from './InstructionModal'
 import { SpawnRoulette } from './SpawnRoulette'
 import { WorldMap } from './WorldMap'
 
@@ -24,6 +25,7 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
     sentenceTotal: number
   } | null>(null)
   const [showMpModal, setShowMpModal] = useState(false)
+  const [showInstructions, setShowInstructions] = useState(false)
   const [viewingRun, setViewingRun] = useState<Run | null>(null)
 
   const activeRun = run && !run.ending ? run : null
@@ -65,6 +67,7 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
     <main className="entry">
       <nav className="entry-nav" aria-label="Điều hướng">
         <a className="button" href="#setup">Thiết lập ván ›</a>
+        <button type="button" className="button" onClick={() => setShowInstructions(true)}>Hướng dẫn</button>
         <div className="language">
           <button type="button" onClick={onFont} aria-pressed={largeFont} aria-label="Tăng cỡ chữ">A+</button>
           <button type="button" onClick={onTheme} aria-label="Đổi giao diện sáng hoặc tối">◐</button>
@@ -203,6 +206,7 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
           </div>
         </div>
       )}
+      <InstructionModal open={showInstructions} onClose={() => setShowInstructions(false)} />
       {rouletteRun && (
         <SpawnRoulette
           {...rouletteRun}

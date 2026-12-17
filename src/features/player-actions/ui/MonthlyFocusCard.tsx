@@ -45,6 +45,7 @@ export function MonthlyFocusCard() {
   const solitary = p.flags.solitaryMonths > 0
   const locked = !inPrison || solitary || Boolean(run.ending)
   const spentThisMonth = p.spentMonth === run.currentMonth
+  const autoCanteenEnabled = Boolean(run.settings.autoCanteen?.enabled)
   const homeName = country(p.countryId).name
 
   let lockNote = ''
@@ -96,7 +97,7 @@ export function MonthlyFocusCard() {
             aria-expanded={showCanteen}
             onClick={() => setShowCanteen(true)}
           >
-            Chi tiêu · Canteen {spentThisMonth ? '(Đã dùng)' : ''}
+            Chi tiêu · Canteen{spentThisMonth ? ' (Đã dùng)' : ''}{autoCanteenEnabled ? ' (Tự động)' : ''}
           </button>
         )}
       </footer>

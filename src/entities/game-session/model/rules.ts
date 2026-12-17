@@ -1,6 +1,6 @@
 import { country, purchases, statNames } from './catalog.ts'
 import { random } from './random.ts'
-import type { Actor, Archetype, ArchetypeScores, Phase, Purchase, Stance, Stats } from './types.ts'
+import type { Actor, Archetype, ArchetypeScores, AutoCanteenSettings, Phase, Purchase, Stance, Stats } from './types.ts'
 
 export const ARCHETYPE_TIE_BREAK_ORDER: readonly Archetype[] = [
   'DISCIPLINED',
@@ -11,6 +11,17 @@ export const ARCHETYPE_TIE_BREAK_ORDER: readonly Archetype[] = [
 
 export function defaultArchetypeScores(): ArchetypeScores {
   return { DISCIPLINED: 0, PRAGMATIC_SURVIVOR: 0, DEFIANT: 0, CALCULATING: 0 }
+}
+
+export function defaultAutoCanteen(): AutoCanteenSettings {
+  return {
+    enabled: false,
+    medicine: true,
+    medicineBelow: 45,
+    letter: true,
+    lawyer: true,
+    discipline: true,
+  }
 }
 
 export function getDominantArchetype(scores: ArchetypeScores): Archetype | null {
