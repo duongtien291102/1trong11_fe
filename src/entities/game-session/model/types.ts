@@ -98,7 +98,7 @@ export interface PendingEffect {
   sourceEventId: string
 }
 export interface Stats { health: number; sanity: number; rehab: number; respect: number; funds: number }
-export interface Flags { gangTier: number; familySupport: number; strikes: number; solitaryMonths: number; isSnitch: boolean; isWrongful: boolean }
+export interface Flags { gangTier: number; familySupport: number; strikes: number; solitaryMonths: number; isSnitch: boolean; isWrongful: boolean; hasInmateContact?: boolean }
 export interface Entry { month: number; title: string; text: string; kind?: 'fact' | 'note' | 'month'; eventId?: string }
 export interface Actor {
   id: string; name: string; countryId: CountryId; crimeId: string; stats: Stats; flags: Flags

@@ -59,9 +59,22 @@ export interface PurchaseOutcome {
   outcomeNote?: string
 }
 
+export function syncInmateContact(a: Actor, month: number): boolean {
+  if (a.flags.hasInmateContact || a.status !== 'IN_PRISON') return false
+  const hasQualifyingTag = (a.tags ?? []).some(
+    t => (t.id === 'TRUSTED_INMATE' || t.id === 'GANG_MEMBER') && (t.expiresAt === null || t.expiresAt > month),
+  )
+  if (a.stats.respect >= 45 || hasQualifyingTag) {
+    a.flags.hasInmateContact = true
+    return true
+  }
+  return false
+}
+
 export function purchaseAllowed(a: Actor, action: Purchase, month: number) {
   const item = purchases[action]
   if (a.status !== 'IN_PRISON' || a.spentMonth === month || a.stats.funds < item.cost) return false
+  if (item.category === 'inmate' && !a.flags.hasInmateContact) return false
   if (item.countries && !item.countries.includes(a.countryId)) return false
   if (item.excludedCountries && item.excludedCountries.includes(a.countryId)) return false
   if (action === 'letter') return a.countryId !== 'SV' && a.flags.familySupport < 3

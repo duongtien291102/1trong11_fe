@@ -5,7 +5,7 @@ import { factFor } from './facts.ts'
 import { applyMonthlyEvents } from './monthlyEvents.ts'
 import { monthlyEntry } from './monthlyJournal.ts'
 import { migrateRngState, nextRNG, random } from './random.ts'
-import { assess, changeStats, outsideMonth, phaseOf, prisonMonth, purchase, purchaseAllowed } from './rules.ts'
+import { assess, changeStats, outsideMonth, phaseOf, prisonMonth, purchase, purchaseAllowed, syncInmateContact } from './rules.ts'
 import { applyChoiceTags, consequenceTagDefinitions, processExpiredTags } from './tag-engine.ts'
 import {
   ENDING_PRIORITY,
@@ -197,7 +197,9 @@ export function resolveMonth(
     run.pending = null
     run.pendingEventId = null
     run.pendingChoiceId = null
-    run.eventLog.push({ month: action.month, title: event.title, text: outcome, eventId: event.id })
+    const unlocked = syncInmateContact(p, action.month)
+    const unlockNote = unlocked ? ' · Mở khóa mục chi tiêu Bạn tù cho cả ván.' : ''
+    run.eventLog.push({ month: action.month, title: event.title, text: outcome + unlockNote, eventId: event.id })
     run.pauseReason = stopReason(p, before)
 
     if (prison && p.status === 'RELEASED') {
@@ -323,6 +325,21 @@ export function resolveMonth(
   // Step 8: Month summary & Step 9: Ending check & Step 10: Persist lastResolvedMonth + RNG state
   if (p.flags.strikes > strikesBefore) {
     applyChoiceTags(p, { remove: ['GOOD_CONDUCT'] }, 'SYSTEM_STRIKE', 'strike-penalty', month, content.tagDefinitions)
+  }
+  if (syncInmateContact(p, month)) {
+    const lastEv = run.eventLog[run.eventLog.length - 1]
+    const lastMicro = run.microEventLog[run.microEventLog.length - 1]
+    if (lastEv && lastEv.month === month && lastEv.kind !== 'fact') {
+      lastEv.text += ' · Mở khóa mục chi tiêu Bạn tù cho cả ván.'
+    } else if (lastMicro && lastMicro.month === month) {
+      lastMicro.text += ' · Mở khóa mục chi tiêu Bạn tù cho cả ván.'
+    } else if (!run.pending) {
+      run.eventLog.push({
+        month,
+        title: 'Kết nối bạn tù',
+        text: 'Bạn đã tạo được đầu mối tin cậy trong khu giam — mở khóa mục chi tiêu Bạn tù cho cả ván.',
+      })
+    }
   }
   run.currentPhase = 'MONTH_SUMMARY'
   run.lastResolvedMonth = month

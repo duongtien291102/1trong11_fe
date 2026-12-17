@@ -1,5 +1,5 @@
 import { country, policy, purchases } from './catalog.ts'
-import { purchaseWithOutcome } from './rules.ts'
+import { purchaseWithOutcome, syncInmateContact } from './rules.ts'
 import { defaultContent, resolveMonth } from './simulation.ts'
 import type { Actor, CountryId, Run } from './types.ts'
 
@@ -73,10 +73,12 @@ export function buy(run: Run, action: keyof typeof purchases) {
   const spec = purchases[action]
   const title = spec.category === 'black_market' ? 'Chợ đen' : spec.category === 'inmate' ? 'Trao đổi bạn tù' : 'Chi tiêu'
   const detail = outcome.outcomeNote ? ` · ${outcome.outcomeNote}` : ''
+  const unlocked = syncInmateContact(run.player, run.currentMonth)
+  const unlockNote = unlocked ? ' · Mở khóa mục chi tiêu Bạn tù cho cả ván.' : ''
   run.eventLog.push({
     month: run.currentMonth,
     title,
-    text: `${spec.name} · −${spec.cost}${detail}`,
+    text: `${spec.name} · −${spec.cost}${detail}${unlockNote}`,
   })
   run.pauseReason = stopReason(run.player, before)
   return true

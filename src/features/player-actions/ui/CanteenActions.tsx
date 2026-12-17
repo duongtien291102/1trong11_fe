@@ -42,7 +42,9 @@ export function CanteenActions() {
   const p = run.player
   const spentThisMonth = p.spentMonth === run.currentMonth
   const updateAuto = gameSession.getState().setAutoCanteen
-  const availablePurchases = purchasesForCountry(p.countryId, activeTab)
+  const visibleCategories: PurchaseCategory[] = p.flags.hasInmateContact ? categories : ['canteen', 'black_market']
+  const effectiveTab: PurchaseCategory = visibleCategories.includes(activeTab) ? activeTab : 'canteen'
+  const availablePurchases = purchasesForCountry(p.countryId, effectiveTab)
 
   return (
     <section className="card action-panel" aria-labelledby="canteen-heading">
@@ -51,13 +53,13 @@ export function CanteenActions() {
         <span className="panel-tag">{spentThisMonth ? 'Đã dùng tháng này' : 'Tối đa 1 lần/tháng'}</span>
       </header>
       <div className="canteen-tabs" role="tablist" aria-label="Nguồn chi tiêu trong trại">
-        {categories.map(cat => (
+        {visibleCategories.map(cat => (
           <button
             key={cat}
             type="button"
             role="tab"
-            aria-selected={activeTab === cat}
-            className={`canteen-tab${activeTab === cat ? ' active' : ''}`}
+            aria-selected={effectiveTab === cat}
+            className={`canteen-tab${effectiveTab === cat ? ' active' : ''}`}
             onClick={() => setActiveTab(cat)}
           >
             {purchaseCategoryLabels[cat]}

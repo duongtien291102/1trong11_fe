@@ -19,7 +19,7 @@ import { formatFunds } from '../src/entities/game-session/model/currency.ts'
 import { applyMonthlyEvents } from '../src/entities/game-session/model/monthlyEvents.ts'
 import { choiceActualCost, resolveChoice, selectEvent } from '../src/entities/game-session/model/events.ts'
 import { flattenCountry } from '../src/entities/game-session/model/normalize.ts'
-import { assess, changeStats, defaultArchetypeScores, getDominantArchetype, increaseSentence, outsideMonth, prisonMonth, purchase, purchaseWithOutcome, reduceSentence, strike } from '../src/entities/game-session/model/rules.ts'
+import { assess, changeStats, defaultArchetypeScores, getDominantArchetype, increaseSentence, outsideMonth, prisonMonth, purchase, purchaseWithOutcome, reduceSentence, strike, syncInmateContact } from '../src/entities/game-session/model/rules.ts'
 import { defaultMeta, spawn } from '../src/entities/game-session/model/spawn.ts'
 import { migrateSaveGame, migrateSaveGame_v2_3_to_v2_4, saveKey } from '../src/entities/game-session/model/storage.ts'
 import type { GameEvent } from '../src/entities/game-session/model/types.ts'
@@ -255,14 +255,31 @@ test('inmate trade and black market purchases share 1/month cap, scale risk by c
   no.stats.funds = 400
   assert.equal(purchaseWithOutcome(no, 'bm_contraband_deal', 1).ok, false)
 
-  // Shared 1/month cap across tabs: buying inmate_laundry blocks canteen medicine same month
+  // Inmate trade is locked until hasInmateContact is unlocked (respect >= 45 or TRUSTED_INMATE / GANG_MEMBER), then stays permanent
   const vn = spawn('bm-vn', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'VN').player
-  vn.stats = { health: 50, sanity: 50, rehab: 40, respect: 50, funds: 300 }
+  vn.stats = { health: 50, sanity: 50, rehab: 40, respect: 35, funds: 300 }
+  assert.equal(syncInmateContact(vn, 1), false)
+  assert.equal(purchaseWithOutcome(vn, 'inmate_laundry', 1).ok, false)
+
+  vn.stats.respect = 45
+  assert.equal(syncInmateContact(vn, 1), true)
+  assert.equal(syncInmateContact(vn, 1), false) // idempotent once unlocked
+  vn.stats.respect = 15 // stays unlocked even if respect drops later
+  assert.equal(vn.flags.hasInmateContact, true)
+
+  // Shared 1/month cap across tabs: buying inmate_laundry blocks canteen medicine same month
   const laundry = purchaseWithOutcome(vn, 'inmate_laundry', 1)
   assert.equal(laundry.ok, true)
   assert.equal(vn.stats.funds, 275)
   assert.equal(vn.stats.health, 55)
   assert.equal(purchaseWithOutcome(vn, 'medicine', 1).ok, false)
+
+  // Tag unlock path (TRUSTED_INMATE unlocks even when respect < 45)
+  const usTag = spawn('bm-us-tag', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'US').player
+  usTag.stats.respect = 20
+  usTag.tags = [{ id: 'TRUSTED_INMATE', sourceEvent: 'EVT_TEST', sourceChoice: '0', createdAt: 1, expiresAt: 18, intensity: 1 }]
+  assert.equal(syncInmateContact(usTag, 2), true)
+  assert.equal(usTag.flags.hasInmateContact, true)
 
   // Deterministic black market outcomes: find seeds producing caught and clean outcomes
   let sawCleanPhone = false
