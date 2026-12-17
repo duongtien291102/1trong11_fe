@@ -35,8 +35,9 @@
 .bar-row i { height: .5rem; }
 .bar-row b, .progress i { display: block; height: 100%; background: var(--teal); }
 .bar-row span:last-child { text-align: right; color: var(--muted); font: .72rem var(--mono); }
-.start-dock { position: fixed; bottom: max(1.15rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: .55rem; border: 1px solid var(--line); border-radius: 5px; background: var(--card); box-shadow: 0 9px 24px #19342f26; z-index: 1; }
-.start-dock .primary { min-height: 3.2rem; min-width: 10.5rem; font-size: 1rem; }
+.start-dock { position: fixed; bottom: max(1.15rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .55rem; max-width: calc(100vw - 1.5rem); padding: .55rem; border: 1px solid var(--line); border-radius: 5px; background: var(--card); box-shadow: 0 9px 24px #19342f26; z-index: 1; }
+.start-dock .primary { min-height: 3.2rem; min-width: 10.5rem; font-size: 1rem; white-space: nowrap; }
+.start-dock .mp-placeholder { min-height: 3.2rem; padding: 0 .95rem; font-size: .9rem; white-space: nowrap; opacity: .68; border-style: dashed; }
 .transport { position: sticky; top: 0; z-index: 20; padding: .6rem clamp(1rem,1.55vw,2rem); border-bottom: 1px solid var(--line); background: var(--bg); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); }
 .transport-head { display: flex; gap: 1rem; align-items: baseline; margin-bottom: .8rem; }
 .transport-head h1 { font: 700 1.18rem var(--serif); margin: 0; }
