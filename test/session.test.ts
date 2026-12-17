@@ -168,7 +168,7 @@ test('milestone reflections log optional notes, resume on submit/skip, and final
   assert.equal(session.getState().run?.finalReflection?.length, 160)
 })
 
-test('microEventLog caps at 120 entries during play and clears when run ends', () => {
+test('microEventLog stays uncapped locally during play and clears when run ends', () => {
   const session = createGameSession()
   session.getState().start('Linh', undefined, 'seed-micro-cap')
   session.setState(s => ({
@@ -182,7 +182,7 @@ test('microEventLog caps at 120 entries during play and clears when run ends', (
   }))
 
   session.getState().advanceMonth()
-  assert.ok(session.getState().run!.microEventLog.length <= 120)
+  assert.ok(session.getState().run!.microEventLog.length >= 130)
 
   session.setState(s => ({
     ...s,

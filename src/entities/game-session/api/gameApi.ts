@@ -90,6 +90,27 @@ export async function fetchRemoteSave(id: string, signal?: AbortSignal): Promise
   return response.json()
 }
 
+function compactRemoteSave(payload: unknown): string {
+  const encoder = new TextEncoder()
+  const raw = JSON.stringify(payload)
+  if (encoder.encode(raw).length <= 58_000 || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return raw
+  }
+  const clone: Record<string, unknown> = { ...(payload as Record<string, unknown>), microEventLog: [] }
+  const noMicro = JSON.stringify(clone)
+  if (encoder.encode(noMicro).length <= 58_000 || !Array.isArray(clone.eventLog)) {
+    return noMicro
+  }
+  const entries = clone.eventLog as Array<{ kind?: string }>
+  const notes = entries.filter(e => e?.kind === 'note')
+  const others = entries.filter(e => e?.kind !== 'note')
+  for (const keep of [80, 40, 20]) {
+    const compacted = JSON.stringify({ ...clone, eventLog: [...notes, ...others.slice(-keep)] })
+    if (encoder.encode(compacted).length <= 58_000) return compacted
+  }
+  return JSON.stringify({ ...clone, eventLog: notes.slice(-40) })
+}
+
 export async function pushRemoteSave(id: string, payload: unknown): Promise<boolean> {
   try {
     const response = await fetch(`${apiBase()}/api/saves/${encodeURIComponent(id)}`, {
@@ -98,7 +119,7 @@ export async function pushRemoteSave(id: string, payload: unknown): Promise<bool
         'Content-Type': 'application/json',
         'X-Save-Token': getClientSaveToken(),
       },
-      body: JSON.stringify(payload),
+      body: compactRemoteSave(payload),
     })
     return response.ok
   } catch {

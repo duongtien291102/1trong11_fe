@@ -34,12 +34,6 @@ function stopReason(a: Actor, previousFlags: string) {
   if (previousFlags !== watch(a)) return 'Cấp băng nhóm, tình trạng chỉ điểm hoặc kỷ luật vừa thay đổi.'
   return ''
 }
-const MAX_MICRO_LOG = 120
-function trimMicroLog(run: Run) {
-  if (run.microEventLog.length > MAX_MICRO_LOG) {
-    run.microEventLog = run.microEventLog.slice(-MAX_MICRO_LOG)
-  }
-}
 function complete(run: Run) {
   const p = run.player
   if (p.status === 'RELEASED' && p.postMonth >= 36 && !run.pending) p.status = 'REHABILITATED'
@@ -121,7 +115,6 @@ export function advance(run: Run) {
       }
     }
   }
-  trimMicroLog(run)
   complete(run)
   run.eventLog.push(monthlyEntry(run, previousStats, prison, inSolitary))
   if (month % 6 === 0 || run.ending) snapshot(run)
@@ -141,7 +134,6 @@ export function choose(run: Run, id: string, index: number, month: number) {
   run.pending = null
   run.pauseReason = stopReason(p,before)
   if (prison && p.status === 'RELEASED') release(run)
-  trimMicroLog(run)
   complete(run)
   if (!run.ending && !run.pending) {
     const done = run.completedReflections ?? []
