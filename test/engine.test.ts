@@ -10,6 +10,7 @@ import {
   facts,
   micros,
   policy,
+  purchaseRiskChance,
   purchasesForCountry,
   sources,
 } from '../src/entities/game-session/model/catalog.ts'
@@ -18,7 +19,7 @@ import { formatFunds } from '../src/entities/game-session/model/currency.ts'
 import { applyMonthlyEvents } from '../src/entities/game-session/model/monthlyEvents.ts'
 import { choiceActualCost, resolveChoice, selectEvent } from '../src/entities/game-session/model/events.ts'
 import { flattenCountry } from '../src/entities/game-session/model/normalize.ts'
-import { assess, changeStats, defaultArchetypeScores, getDominantArchetype, increaseSentence, outsideMonth, prisonMonth, purchase, reduceSentence, strike } from '../src/entities/game-session/model/rules.ts'
+import { assess, changeStats, defaultArchetypeScores, getDominantArchetype, increaseSentence, outsideMonth, prisonMonth, purchase, purchaseWithOutcome, reduceSentence, strike } from '../src/entities/game-session/model/rules.ts'
 import { defaultMeta, spawn } from '../src/entities/game-session/model/spawn.ts'
 import { migrateSaveGame, migrateSaveGame_v2_3_to_v2_4, saveKey } from '../src/entities/game-session/model/storage.ts'
 import type { GameEvent } from '../src/entities/game-session/model/types.ts'
@@ -235,6 +236,63 @@ test('country-specific canteen purchases enforce country lock, stat effects, and
   assert.equal(no.stats.funds, 160)
   assert.equal(no.stats.health, 56)
   assert.equal(no.stats.sanity, 56)
+})
+
+test('inmate trade and black market purchases share 1/month cap, scale risk by country, and resolve deterministically', () => {
+  const allMeta = { isFirstRun: false, hasCompletedRun: true, unlockedCountries: ['US', 'VN', 'SV', 'NO'] as const }
+  assert.equal(purchasesForCountry('VN', 'inmate').length, 3)
+  assert.equal(purchasesForCountry('VN', 'black_market').length, 3)
+
+  // Risk scaling: SV has higher shakedown risk; inmate_intel only risks scam when respect < 30
+  const sv = spawn('bm-sv', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'SV').player
+  sv.stats = { health: 60, sanity: 40, rehab: 40, respect: 20, funds: 400 }
+  sv.flags.familySupport = 0
+  assert.equal(purchaseRiskChance('bm_burner_phone', sv), 0.4)
+  assert.equal(purchaseRiskChance('inmate_intel', sv), 0.25)
+
+  // NO excludes bm_contraband_deal
+  const no = spawn('bm-no', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'NO').player
+  no.stats.funds = 400
+  assert.equal(purchaseWithOutcome(no, 'bm_contraband_deal', 1).ok, false)
+
+  // Shared 1/month cap across tabs: buying inmate_laundry blocks canteen medicine same month
+  const vn = spawn('bm-vn', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'VN').player
+  vn.stats = { health: 50, sanity: 50, rehab: 40, respect: 50, funds: 300 }
+  const laundry = purchaseWithOutcome(vn, 'inmate_laundry', 1)
+  assert.equal(laundry.ok, true)
+  assert.equal(vn.stats.funds, 275)
+  assert.equal(vn.stats.health, 55)
+  assert.equal(purchaseWithOutcome(vn, 'medicine', 1).ok, false)
+
+  // Deterministic black market outcomes: find seeds producing caught and clean outcomes
+  let sawCleanPhone = false
+  let sawCaughtPhone = false
+  let sawGangTag = false
+  for (let i = 1; i <= 40; i++) {
+    const a = spawn(`bm-phone-${i}`, { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'SV').player
+    a.stats = { health: 60, sanity: 40, rehab: 40, respect: 40, funds: 300 }
+    a.flags.familySupport = 0
+    const res = purchaseWithOutcome(a, 'bm_burner_phone', 2)
+    assert.equal(res.ok, true)
+    if (res.caught) {
+      sawCaughtPhone = true
+      assert.equal(a.flags.strikes, 1)
+    } else {
+      sawCleanPhone = true
+      assert.equal(a.flags.familySupport, 1)
+      assert.equal(a.stats.sanity, 54)
+    }
+
+    const b = spawn(`bm-deal-${i}`, { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'US').player
+    b.stats = { health: 60, sanity: 50, rehab: 40, respect: 40, funds: 300 }
+    const deal = purchaseWithOutcome(b, 'bm_contraband_deal', 3)
+    if (deal.ok && !deal.caught && (b.tags ?? []).some(t => t.id === 'GANG_MEMBER')) {
+      sawGangTag = true
+    }
+  }
+  assert.equal(sawCleanPhone, true)
+  assert.equal(sawCaughtPhone, true)
+  assert.equal(sawGangTag, true)
 })
 
 test('sentence reduction cap 50%, <=6m release, and addSentenceMonths', () => {

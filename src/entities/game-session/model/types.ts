@@ -1,5 +1,6 @@
 export type CountryId = 'US' | 'VN' | 'SV' | 'NO'
 export type Stance = 'HARD_LABOR' | 'TRAIN_STUDY' | 'SOCIALIZE' | 'LAY_LOW'
+export type PurchaseCategory = 'canteen' | 'inmate' | 'black_market'
 export type Purchase =
   | 'medicine'
   | 'letter'
@@ -13,6 +14,12 @@ export type Purchase =
   | 'sv_cell_protection'
   | 'no_grocery_cook'
   | 'no_course_material'
+  | 'inmate_laundry'
+  | 'inmate_intel'
+  | 'inmate_smokes'
+  | 'bm_burner_phone'
+  | 'bm_hooch'
+  | 'bm_contraband_deal'
 export type Phase = 'EARLY' | 'MID' | 'LATE' | 'POST_RELEASE'
 export type Ending = 'REHABILITATED' | 'EXONERATED' | 'KINGPIN' | 'ESCAPED' | 'RECIDIVIST' | 'DECEASED'
 export const ENDING_PRIORITY: readonly Ending[] = [

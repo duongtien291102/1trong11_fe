@@ -1,4 +1,4 @@
-import { country, purchases, statNames } from './catalog.ts'
+import { country, purchaseRiskChance, purchases, statNames } from './catalog.ts'
 import { random } from './random.ts'
 import type { Actor, Archetype, ArchetypeScores, AutoCanteenSettings, Phase, Purchase, Stance, Stats } from './types.ts'
 
@@ -52,25 +52,111 @@ export function strike(a: Actor, amount: number) {
     if (a.status === 'IN_PRISON') a.flags.solitaryMonths += 2 * (Math.floor(a.flags.strikes / 2) - Math.floor(before / 2))
   }
 }
+export interface PurchaseOutcome {
+  ok: boolean
+  caught?: boolean
+  scammed?: boolean
+  outcomeNote?: string
+}
+
 export function purchaseAllowed(a: Actor, action: Purchase, month: number) {
   const item = purchases[action]
   if (a.status !== 'IN_PRISON' || a.spentMonth === month || a.stats.funds < item.cost) return false
   if (item.countries && !item.countries.includes(a.countryId)) return false
+  if (item.excludedCountries && item.excludedCountries.includes(a.countryId)) return false
   if (action === 'letter') return a.countryId !== 'SV' && a.flags.familySupport < 3
   if (action === 'discipline') return a.countryId !== 'NO' && a.flags.strikes > 0
   if (action === 'lawyer') return a.lawyerBonus < .15 && a.totalReductionsCount < 2
   return true
 }
-export function purchase(a: Actor, action: Purchase, month: number) {
-  if (!purchaseAllowed(a,action,month)) return false
+
+function grantGangProtectionTag(a: Actor, month: number) {
+  if (!a.tags) a.tags = []
+  const expiresAt = month + 12
+  const existing = a.tags.find(t => t.id === 'GANG_MEMBER')
+  if (existing) {
+    existing.createdAt = month
+    existing.expiresAt = expiresAt
+    existing.sourceEvent = 'BLACK_MARKET'
+    existing.sourceChoice = 'bm_contraband_deal'
+  } else {
+    a.tags.push({
+      id: 'GANG_MEMBER',
+      sourceEvent: 'BLACK_MARKET',
+      sourceChoice: 'bm_contraband_deal',
+      createdAt: month,
+      expiresAt,
+      intensity: 1,
+    })
+  }
+}
+
+export function purchaseWithOutcome(a: Actor, action: Purchase, month: number): PurchaseOutcome {
+  if (!purchaseAllowed(a, action, month)) return { ok: false }
   const item = purchases[action]
   a.spentMonth = month
+  const risk = purchaseRiskChance(action, a)
+
+  if (action === 'inmate_intel') {
+    if (risk > 0 && random(a) < risk) {
+      changeStats(a, { funds: -item.cost })
+      return { ok: true, scammed: true, outcomeNote: 'Uy tín thấp — bạn bị bạn tù lừa mất tiền mà không lấy được tin gì.' }
+    }
+    changeStats(a, { ...item.stats, funds: -item.cost })
+    return { ok: true, outcomeNote: 'Bạn nắm thêm tin tức ngầm trong khu giam.' }
+  }
+
+  if (action === 'inmate_smokes') {
+    changeStats(a, { ...item.stats, funds: -item.cost })
+    if (risk > 0 && random(a) < risk) {
+      strike(a, 1)
+      return { ok: true, caught: true, outcomeNote: 'Bị quản giáo nhắc nhở vì trao đổi đồ lén (+1 vi phạm).' }
+    }
+    return { ok: true, outcomeNote: 'Giao dịch kín đáo với bạn tù diễn ra êm thấm.' }
+  }
+
+  if (action === 'bm_burner_phone') {
+    if (risk > 0 && random(a) < risk) {
+      changeStats(a, { funds: -item.cost, rehab: -6 })
+      strike(a, 1)
+      return { ok: true, caught: true, outcomeNote: 'Bị khám buồng đột xuất — tịch thu điện thoại lậu (+1 vi phạm, −6 cải tạo).' }
+    }
+    changeStats(a, { ...item.stats, funds: -item.cost })
+    if (a.flags.familySupport < 3) a.flags.familySupport++
+    return { ok: true, outcomeNote: 'Giữ được liên lạc bí mật với bên ngoài qua điện thoại lậu.' }
+  }
+
+  if (action === 'bm_hooch') {
+    changeStats(a, { ...item.stats, funds: -item.cost })
+    if (risk > 0 && random(a) < risk) {
+      changeStats(a, { health: -5 })
+      strike(a, 1)
+      return { ok: true, caught: true, outcomeNote: 'Mùi rượu tự ủ bị phát hiện khi điểm danh (+1 vi phạm, −5 sức khỏe).' }
+    }
+    return { ok: true, outcomeNote: 'Tạm quên áp lực song sắt trong một đêm.' }
+  }
+
+  if (action === 'bm_contraband_deal') {
+    if (risk > 0 && random(a) < risk) {
+      changeStats(a, { funds: -item.cost, rehab: -5 })
+      strike(a, 2)
+      return { ok: true, caught: true, outcomeNote: 'Đường dây tuồn hàng bị lộ — bạn bị bắt quả tang (+2 vi phạm).' }
+    }
+    changeStats(a, { ...item.stats, funds: -item.cost })
+    grantGangProtectionTag(a, month)
+    return { ok: true, outcomeNote: 'Móc nối thành công — nhận được sự bảo kê ngầm trong 12 tháng.' }
+  }
+
   changeStats(a, { ...item.stats, funds: -item.cost })
   if (action === 'letter') a.flags.familySupport++
   if (action === 'us_phone_card' && a.flags.familySupport < 3) a.flags.familySupport++
   if (action === 'lawyer') a.lawyerBonus = Math.min(.15, a.lawyerBonus + .05)
-  if (action === 'discipline') strike(a,-1)
-  return true
+  if (action === 'discipline') strike(a, -1)
+  return { ok: true }
+}
+
+export function purchase(a: Actor, action: Purchase, month: number) {
+  return purchaseWithOutcome(a, action, month).ok
 }
 export function reduceSentence(a: Actor, percent: number) {
   const room = Math.floor(a.sentenceTotal / 2) - a.reducedMonths

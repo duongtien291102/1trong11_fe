@@ -1,5 +1,5 @@
 import { country, policy, purchases } from './catalog.ts'
-import { purchase } from './rules.ts'
+import { purchaseWithOutcome } from './rules.ts'
 import { defaultContent, resolveMonth } from './simulation.ts'
 import type { Actor, CountryId, Run } from './types.ts'
 
@@ -68,11 +68,15 @@ export function autoSpeed(run: Run, speed: 1 | 2 | 4 | 16) {
 export function buy(run: Run, action: keyof typeof purchases) {
   if (run.ending || run.pending) return false
   const before = watch(run.player)
-  if (!purchase(run.player, action, run.currentMonth)) return false
+  const outcome = purchaseWithOutcome(run.player, action, run.currentMonth)
+  if (!outcome.ok) return false
+  const spec = purchases[action]
+  const title = spec.category === 'black_market' ? 'Chợ đen' : spec.category === 'inmate' ? 'Trao đổi bạn tù' : 'Chi tiêu'
+  const detail = outcome.outcomeNote ? ` · ${outcome.outcomeNote}` : ''
   run.eventLog.push({
     month: run.currentMonth,
-    title: 'Chi tiêu',
-    text: purchases[action].name + ' · −' + purchases[action].cost,
+    title,
+    text: `${spec.name} · −${spec.cost}${detail}`,
   })
   run.pauseReason = stopReason(run.player, before)
   return true
