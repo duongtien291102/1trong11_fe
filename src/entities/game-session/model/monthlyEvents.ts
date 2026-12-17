@@ -1,4 +1,4 @@
-import { monthlyCatalog } from './catalog.ts'
+import { micros, monthlyCatalog } from './catalog.ts'
 import { matchesConditions } from './events.ts'
 import { random, weighted } from './random.ts'
 import { assess, changeStats } from './rules.ts'
@@ -12,34 +12,34 @@ interface JournalEvent {
 }
 
 export function applyMonthlyEvents(actor: Actor, month: number, stance?: Stance): Entry[] {
-  const logs: Entry[] = []
-  if (actor.status !== 'IN_PRISON') return logs
+  if (actor.status !== 'IN_PRISON') return []
   const { ambient, passive, seasonal, monthlyConfig: config } = monthlyCatalog
-  const used = new Set<string>()
-  const eligible = (event: JournalEvent) => !used.has(event.id) && matchesConditions(event.conditions ?? {},actor,stance)
-  function apply(event: JournalEvent, title: string) {
-    changeStats(actor,event.effects)
+  const eligible = (event: JournalEvent) => matchesConditions(event.conditions ?? {}, actor, stance)
+  function apply(event: JournalEvent, title: string): Entry[] {
+    changeStats(actor, event.effects)
     assess(actor)
-    used.add(event.id)
-    logs.push({ month, title, text:event.text, eventId:event.id })
+    return [{ month, title, text: event.text, eventId: event.id }]
   }
-  if (random(actor) < config.ambientEventChance) {
-    const [min,max] = config.ambientEventsPerMonth
-    const count = min + Math.floor(random(actor) * (max - min + 1))
-    for (let i = 0; i < count && actor.status === 'IN_PRISON'; i++) {
-      const pool = ambient.filter(eligible)
-      if (!pool.length) break
-      apply(weighted(pool,e => e.weight,actor),'Sinh hoạt trong trại')
+  if (stance && random(actor) < config.passiveEventChance) {
+    const triggered = passive.filter(e => e.stance === stance && eligible(e) && random(actor) < e.chance)
+    if (triggered.length) {
+      return apply(triggered[Math.floor(random(actor) * triggered.length)]!, 'Tác động của chế độ sinh hoạt')
     }
   }
-  if (actor.status === 'IN_PRISON' && stance && random(actor) < config.passiveEventChance) {
-    const triggered = passive.filter(e => e.stance === stance && eligible(e) && random(actor) < e.chance)
-    if (triggered.length) apply(triggered[Math.floor(random(actor) * triggered.length)]!,'Tác động của chế độ sinh hoạt')
+  const calendarMonth = (month - 1) % 12 + 1
+  const seasonalPool = seasonal.filter(e => e.monthRange[0] <= calendarMonth && calendarMonth <= e.monthRange[1] && eligible(e))
+  if (seasonalPool.length && random(actor) < 0.25) {
+    return apply(seasonalPool[Math.floor(random(actor) * seasonalPool.length)]!, 'Chuyện theo mùa')
   }
-  if (actor.status === 'IN_PRISON' && random(actor) < config.seasonalEventChance) {
-    const calendarMonth = (month - 1) % 12 + 1
-    const pool = seasonal.filter(e => e.monthRange[0] <= calendarMonth && calendarMonth <= e.monthRange[1] && eligible(e))
-    if (pool.length) apply(pool[Math.floor(random(actor) * pool.length)]!,'Chuyện theo mùa')
+  if (micros.length > 0 && random(actor) < 0.35) {
+    const micro = micros[Math.floor(random(actor) * micros.length)]!
+    changeStats(actor, micro.effects)
+    assess(actor)
+    return [{ month, title: 'Chuyện trong tháng', text: micro.text, eventId: micro.id }]
   }
-  return logs
+  const ambientPool = ambient.filter(eligible)
+  if (ambientPool.length && random(actor) < config.ambientEventChance) {
+    return apply(weighted(ambientPool, e => e.weight, actor), 'Sinh hoạt trong trại')
+  }
+  return []
 }

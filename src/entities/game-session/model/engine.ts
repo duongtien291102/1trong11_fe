@@ -1,4 +1,4 @@
-import { country, eventById, ids, micros, monthlyCatalog, policy, purchases } from './catalog.ts'
+import { country, eventById, ids, policy, purchases } from './catalog.ts'
 import { applyMonthlyEvents } from './monthlyEvents.ts'
 import { choiceActualCost, resolveChoice, selectEvent } from './events.ts'
 import { factFor } from './facts.ts'
@@ -89,7 +89,6 @@ export function advance(run: Run) {
   if (prison) prisonMonth(p,run.currentStance,run.meta.isFirstRun,log)
   else outsideMonth(p)
   assess(p)
-  run.microEventLog.push(...applyMonthlyEvents(p,month,inSolitary ? undefined : run.currentStance))
   for (const npc of run.npcs) npcMonth(npc,month,run.meta.isFirstRun)
   if (p.status === 'IN_PRISON' || p.status === 'RELEASED') {
     run.phase = phaseOf(p)
@@ -98,25 +97,22 @@ export function advance(run: Run) {
       const event = selectEvent(p,run.currentStance,month,false)
       if (event) { run.pending = event.id; run.pauseReason = event.title }
       else {
-        if (prison && random(p) < monthlyCatalog.monthlyConfig.microEventChance) {
-          const micro = micros[Math.floor(random(p) * micros.length)]!
-          changeStats(p,micro.effects)
-          run.microEventLog.push({month,title:'Chuyện trong tháng',text:micro.text,eventId:micro.id})
-          assess(p)
-        }
-        if (month % 6 === 0) {
-          const groups: FactGroup[] = p.status === 'IN_PRISON' ? ['POPULATION', 'PRISON_LIFE', 'LEGAL'] : ['REINTEGRATION', 'LEGAL']
-          const group = groups[Math.floor(month / 6) % groups.length]!
-          if (factFor(p.countryId, group).verified) {
-            run.eventLog.push({month,title:'Dữ liệu đối chiếu',text:group,kind:'fact'})
-          }
+        const groups: FactGroup[] = p.status === 'IN_PRISON' ? ['POPULATION', 'PRISON_LIFE', 'LEGAL'] : ['REINTEGRATION', 'LEGAL']
+        const group = groups[Math.floor(month / 6) % groups.length]!
+        if (month % 6 === 0 && factFor(p.countryId, group).verified) {
+          run.eventLog.push({month,title:'Dữ liệu đối chiếu',text:group,kind:'fact'})
+        } else if (prison) {
+          const monthly = applyMonthlyEvents(p,month,inSolitary ? undefined : run.currentStance)
+          if (monthly.length > 0) run.microEventLog.push(...monthly)
+          else run.eventLog.push(monthlyEntry(run, previousStats, prison, inSolitary))
+        } else {
+          run.eventLog.push(monthlyEntry(run, previousStats, prison, inSolitary))
         }
         run.pauseReason = stopReason(p,before)
       }
     }
   }
   complete(run)
-  run.eventLog.push(monthlyEntry(run, previousStats, prison, inSolitary))
   if (month % 6 === 0 || run.ending) snapshot(run)
 }
 export function choose(run: Run, id: string, index: number, month: number) {
