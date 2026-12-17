@@ -125,6 +125,14 @@ export function choose(run: Run, id: string, index: number, month: number) {
   run.pauseReason = stopReason(p,before)
   if (prison && p.status === 'RELEASED') release(run)
   complete(run)
+  if (!run.ending && !run.pending) {
+    const done = run.completedReflections ?? []
+    if (id.startsWith('EVT_CELL_') && id.endsWith('_03') && !done.includes('MONTH_3')) {
+      run.pendingReflection = 'MONTH_3'
+    } else if (id === 'EVT_POST_00' && !done.includes('RELEASE')) {
+      run.pendingReflection = 'RELEASE'
+    }
+  }
   if (run.ending || month % 6 === 0) snapshot(run)
   return true
 }

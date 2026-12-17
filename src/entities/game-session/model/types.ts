@@ -18,11 +18,15 @@ export interface Actor {
   recentEventCooldowns: Record<string, number>; majorEvents: Entry[]; rng: number
   archetypeScores: ArchetypeScores
 }
+export type ReflectionMilestone = 'INTAKE' | 'MONTH_3' | 'RELEASE'
 export interface Meta { isFirstRun: boolean; hasCompletedRun: boolean; unlockedCountries: CountryId[] }
 export interface Run {
   version: '2.4-draft'; seed: string; meta: Meta; settings: { showRealWorldFacts: boolean }
   currentMonth: number; currentStance: Stance; phase: Phase; player: Actor; npcs: Actor[]
   comparison: Actor[]; comparisonMonth: number; pending: string | null; ending: Ending | null
+  pendingReflection?: ReflectionMilestone | null
+  completedReflections?: ReflectionMilestone[]
+  finalReflection?: string
   eventLog: Entry[]; microEventLog: Entry[]; pauseReason: string
 }
 export interface Special {

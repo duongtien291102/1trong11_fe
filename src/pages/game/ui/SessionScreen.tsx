@@ -19,6 +19,7 @@ import { PlaybackControls } from '../../../features/session-playback'
 import { EventModal } from '../../../widgets/event-modal'
 import { FactCard } from '../../../widgets/fact-card'
 import { ParallelComparison, ParallelSidebarList } from '../../../widgets/parallel-comparison'
+import { ReflectionModal } from '../../../widgets/reflection-modal'
 import { SessionCalendar } from '../../../widgets/session-calendar'
 import { SummaryCard } from '../../../widgets/summary-card'
 import { CourtyardScene } from './CourtyardScene'
@@ -130,7 +131,17 @@ export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props)
               ))}
             </div>
             <div className="intake-actions">
-              <button type="button" className="primary" onClick={() => gameSession.getState().play()}>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  if ((run.completedReflections ?? []).includes('INTAKE')) {
+                    gameSession.getState().play()
+                  } else {
+                    gameSession.getState().openReflection('INTAKE')
+                  }
+                }}
+              >
                 Bắt đầu chấp hành án
               </button>
             </div>
@@ -141,6 +152,7 @@ export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props)
             <FactCard countryId={p.countryId} group="LEGAL" title="Khung pháp lý & xét giảm án" />
           </div>
         </div>
+        <ReflectionModal />
       </main>
     )
   }
@@ -369,6 +381,7 @@ export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props)
       )}
 
       <EventModal />
+      <ReflectionModal />
     </main>
   )
 }

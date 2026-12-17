@@ -30,11 +30,16 @@ const actor = z.object({
   spentMonth:z.number().int(),majorEvents:z.array(entry),recentEventCooldowns:schedule,rng:integer.max(0xffffffff),
   archetypeScores:archetypeScoresSchema,
 })
+const reflectionMilestone = z.enum(['INTAKE', 'MONTH_3', 'RELEASE'])
 const runSchema = z.object({
   version:z.literal('2.4-draft'),seed:z.string(),meta:metaSchema,settings:z.object({showRealWorldFacts:z.boolean()}),
   player:actor,npcs:z.array(actor).length(3),currentMonth:integer,currentStance:z.enum(['HARD_LABOR','TRAIN_STUDY','SOCIALIZE','LAY_LOW']),
   phase:z.enum(['EARLY','MID','LATE','POST_RELEASE']),comparison:z.array(actor).length(4),comparisonMonth:integer,
-  pending:z.string().refine(k => Boolean(eventById(k))).nullable(),ending:ending.nullable(),eventLog:z.array(entry),microEventLog:z.array(entry),pauseReason:z.string(),
+  pending:z.string().refine(k => Boolean(eventById(k))).nullable(),ending:ending.nullable(),
+  pendingReflection:reflectionMilestone.nullable().optional(),
+  completedReflections:z.array(reflectionMilestone).optional(),
+  finalReflection:z.string().max(200).optional(),
+  eventLog:z.array(entry),microEventLog:z.array(entry),pauseReason:z.string(),
 })
 const legacyActor = z.object({
   id:z.string(), name:z.string().optional(),countryId:id,crimeId:z.string().refine(k => Boolean(crime(k))),stats,

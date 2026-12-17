@@ -44,4 +44,5 @@ export type {
   Meta,
   Archetype,
   ArchetypeScores,
+  ReflectionMilestone,
 } from './model/types'

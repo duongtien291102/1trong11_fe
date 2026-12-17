@@ -57,8 +57,11 @@ test('each tick advances exactly one month at every playback speed', () => {
       const r = session.getState().run!
       if (r.pending) {
         session.getState().choose(r.pending, 0, r.currentMonth)
-        session.getState().play()
-      } else if (session.getState().status === 'paused') {
+      }
+      if (session.getState().run?.pendingReflection) {
+        session.getState().submitReflection('')
+      }
+      if (session.getState().status === 'paused') {
         session.getState().play()
       }
       session.getState().advanceMonth()
@@ -129,4 +132,38 @@ test('choosing a normal event option automatically resumes playback', () => {
   session.getState().choose(pending!, 0, session.getState().month)
   assert.equal(session.getState().run?.pending, null)
   assert.equal(session.getState().status, 'running')
+})
+
+test('milestone reflections log optional notes, resume on submit/skip, and finalReflection caps at 160 chars', () => {
+  const session = createGameSession()
+  session.getState().start('Khánh', undefined, 'seed-reflect-1')
+  const logsInitial = session.getState().run!.eventLog.length
+
+  session.getState().openReflection('INTAKE')
+  assert.equal(session.getState().run?.pendingReflection, 'INTAKE')
+  assert.equal(session.getState().status, 'paused')
+
+  session.getState().submitReflection('  Hơi lo lắng nhưng cố giữ bình tĩnh.  ')
+  assert.equal(session.getState().run?.pendingReflection, null)
+  assert.deepEqual(session.getState().run?.completedReflections, ['INTAKE'])
+  assert.equal(session.getState().run!.eventLog.length, logsInitial + 1)
+  assert.equal(session.getState().run!.eventLog.at(-1)?.title, 'Cảm nhận nhập trại')
+  assert.equal(session.getState().run!.eventLog.at(-1)?.text, 'Hơi lo lắng nhưng cố giữ bình tĩnh.')
+  assert.equal(session.getState().status, 'running')
+
+  // Skipping MONTH_3 does not add an empty log entry and still resumes
+  session.getState().openReflection('MONTH_3')
+  assert.equal(session.getState().status, 'paused')
+  session.getState().submitReflection('   ')
+  assert.equal(session.getState().run?.pendingReflection, null)
+  assert.deepEqual(session.getState().run?.completedReflections, ['INTAKE', 'MONTH_3'])
+  assert.equal(session.getState().run!.eventLog.length, logsInitial + 1)
+  assert.equal(session.getState().status, 'running')
+
+  // setFinalReflection only applies after ending and caps at 160 chars
+  session.getState().setFinalReflection('Ignored before ending')
+  assert.equal(session.getState().run?.finalReflection, undefined)
+  session.setState(s => ({ ...s, run: { ...s.run!, ending: 'REHABILITATED' } }))
+  session.getState().setFinalReflection('a'.repeat(200))
+  assert.equal(session.getState().run?.finalReflection?.length, 160)
 })

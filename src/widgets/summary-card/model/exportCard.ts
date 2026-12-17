@@ -82,7 +82,7 @@ export async function exportSummaryPng(run: Run, format: 'mobile' | 'desktop'): 
   ctx.fillText(`Tổng thời gian: ${run.currentMonth} tháng · Án gốc: ${p.sentenceTotal} tháng · Giảm án: ${p.reducedMonths} tháng`, pad + 24, infoY + 68)
 
   // 5 Stats
-  const statsY = infoY + 124
+  const statsY = infoY + 112
   ctx.fillStyle = '#12252e'
   ctx.font = 'bold 26px Georgia, serif'
   ctx.fillText('Chỉ số cuối lượt', pad, statsY)
@@ -93,14 +93,14 @@ export async function exportSummaryPng(run: Run, format: 'mobile' | 'desktop'): 
     const x = pad + idx * colW
     ctx.fillStyle = '#4d6269'
     ctx.font = '18px system-ui, sans-serif'
-    ctx.fillText(statNames[k], x, statsY + 36)
+    ctx.fillText(statNames[k], x, statsY + 34)
     ctx.fillStyle = '#911c41'
-    ctx.font = k === 'funds' ? 'bold 20px monospace' : 'bold 34px monospace'
-    ctx.fillText(k === 'funds' ? formatFunds(p.stats.funds, p.countryId) : String(Math.round(p.stats[k])), x, statsY + 76)
+    ctx.font = k === 'funds' ? 'bold 20px monospace' : 'bold 32px monospace'
+    ctx.fillText(k === 'funds' ? formatFunds(p.stats.funds, p.countryId) : String(Math.round(p.stats[k])), x, statsY + 72)
   })
 
   // Parallel comparison
-  const compY = statsY + 120
+  const compY = statsY + 106
   ctx.fillStyle = '#12252e'
   ctx.font = 'bold 26px Georgia, serif'
   ctx.fillText('Đối chiếu 3 nhân vật song song', pad, compY)
@@ -108,8 +108,8 @@ export async function exportSummaryPng(run: Run, format: 'mobile' | 'desktop'): 
   const npcColW = format === 'mobile' ? (width - pad * 2) : (width - pad * 2) / 3 - 12
   run.npcs.forEach((npc, idx) => {
     const x = format === 'mobile' ? pad : pad + idx * (npcColW + 18)
-    const y = format === 'mobile' ? compY + 26 + idx * 92 : compY + 28
-    const boxH = format === 'mobile' ? 78 : 130
+    const y = format === 'mobile' ? compY + 24 + idx * 90 : compY + 24
+    const boxH = format === 'mobile' ? 76 : 106
     ctx.fillStyle = '#ffffff'
     ctx.strokeStyle = '#c3d2ce'
     ctx.lineWidth = 2
@@ -126,19 +126,35 @@ export async function exportSummaryPng(run: Run, format: 'mobile' | 'desktop'): 
   })
 
   // Fact snippet & separation footer
-  const factY = format === 'mobile' ? compY + 340 : compY + 195
+  const factY = format === 'mobile' ? compY + 330 : compY + 168
   ctx.fillStyle = '#106d69'
   ctx.font = '600 20px monospace'
   ctx.fillText(`DỮ LIỆU NGHIÊN CỨU (${home.name} · ${fact.date})`, pad, factY)
   ctx.fillStyle = '#12252e'
   ctx.font = '21px system-ui, sans-serif'
-  const afterFact = wrapText(ctx, fact.text, pad, factY + 34, width - pad * 2, 30, 4)
+  const afterFact = wrapText(ctx, fact.text, pad, factY + 32, width - pad * 2, 28, 3)
 
   ctx.fillStyle = '#4d6269'
   ctx.font = 'italic 18px system-ui, sans-serif'
   const srcNames = fact.sources.map(s => s.name).join(' · ') || 'Chưa có nguồn đối chiếu'
-  ctx.fillText(`Nguồn: ${srcNames}`, pad, afterFact + 10)
-  ctx.fillText('Lưu ý: Số liệu thực tế tách biệt hoàn toàn với hệ số cân bằng trò chơi (gameplayTuning).', pad, height - 62)
+  ctx.fillText(`Nguồn: ${srcNames}`, pad, afterFact + 8)
+
+  const quote = run.finalReflection?.trim()
+  if (quote) {
+    const quoteY = afterFact + 36
+    ctx.fillStyle = '#dae4e0'
+    ctx.fillRect(pad, quoteY, width - pad * 2, format === 'mobile' ? 118 : 76)
+    ctx.fillStyle = '#911c41'
+    ctx.font = '600 16px monospace'
+    ctx.fillText('CẢM NGHĨ NGƯỜI CHƠI', pad + 18, quoteY + 26)
+    ctx.fillStyle = '#12252e'
+    ctx.font = 'italic 20px Georgia, serif'
+    wrapText(ctx, `“${quote}”`, pad + 18, quoteY + 54, width - pad * 2 - 36, 26, format === 'mobile' ? 2 : 1)
+  }
+
+  ctx.fillStyle = '#4d6269'
+  ctx.font = 'italic 18px system-ui, sans-serif'
+  ctx.fillText('Lưu ý: Số liệu thực tế tách biệt hoàn toàn với hệ số cân bằng trò chơi (gameplayTuning).', pad, height - 56)
 
   return new Promise(resolve => canvas.toBlob(blob => resolve(blob), 'image/png'))
 }

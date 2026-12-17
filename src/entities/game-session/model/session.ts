@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla'
-import type { CountryId, Meta, Purchase, Run, Stance } from './types.ts'
+import type { CountryId, Meta, Purchase, ReflectionMilestone, Run, Stance } from './types.ts'
 import { advance, autoSpeed, buy, choose } from './engine.ts'
 import { defaultMeta, spawn } from './spawn.ts'
 import { loadSession, metaKey, saveKey } from './storage.ts'
@@ -13,6 +13,9 @@ interface GameSession {
   nextRun:() => void; play:() => void; pause:() => void; advanceMonth:() => void; setSpeed:(s:Speed) => void
   setStance:(s:Stance) => void; buy:(action:Purchase) => void; choose:(id:string,index:number,month:number) => void
   setFacts:(enabled:boolean) => void; note:(text:string) => void
+  openReflection:(milestone:ReflectionMilestone) => void
+  submitReflection:(text:string) => void
+  setFinalReflection:(text:string) => void
 }
 export function createGameSession(storage?: Storage) {
   const initial = loadSession(storage)
@@ -22,7 +25,7 @@ export function createGameSession(storage?: Storage) {
       if (!state.run) return
       const run = structuredClone(state.run)
       if (action(run) === false) return
-      const hasStop = Boolean(run.pauseReason || run.pending || run.ending)
+      const hasStop = Boolean(run.pauseReason || run.pending || run.pendingReflection || run.ending)
       const nextStatus = mode === 'pause' ? 'paused'
         : mode === 'resume' ? (hasStop ? 'paused' : 'running')
         : (mode === 'tick' && hasStop) ? 'paused' : state.status
@@ -40,7 +43,7 @@ export function createGameSession(storage?: Storage) {
       },
       play() {
         const run = get().run
-        if (!run || run.pending || run.ending) return
+        if (!run || run.pending || run.pendingReflection || run.ending) return
         set({run:{...run,pauseReason:''},status:'running',speed:autoSpeed(run,get().speed)})
       },
       pause() { if (get().status === 'running') update(r => {r.pauseReason='Bạn đã tạm dừng.'},'pause') },
@@ -56,6 +59,27 @@ export function createGameSession(storage?: Storage) {
       note(text) { update(r => {
         if (r.ending || !text.trim()) return false
         r.eventLog.push({month:r.currentMonth,title:'Ghi chú',text:text.trim().slice(0,800),kind:'note'})
+      }) },
+      openReflection(milestone) { update(r => {
+        if (r.ending || r.pending || (r.completedReflections ?? []).includes(milestone)) return false
+        r.pendingReflection = milestone
+      }, 'pause') },
+      submitReflection(text) { update(r => {
+        const milestone = r.pendingReflection
+        if (!milestone) return false
+        const trimmed = text.trim().slice(0, 200)
+        if (trimmed) {
+          const title = milestone === 'INTAKE' ? 'Cảm nhận nhập trại' : milestone === 'MONTH_3' ? 'Cảm nhận sau 3 tháng' : 'Cảm nhận ngày mãn hạn'
+          r.eventLog.push({ month: r.currentMonth, title, text: trimmed, kind: 'note' })
+        }
+        const done = r.completedReflections ?? []
+        if (!done.includes(milestone)) r.completedReflections = [...done, milestone]
+        r.pendingReflection = null
+        if (milestone === 'INTAKE') r.pauseReason = ''
+      }, 'resume') },
+      setFinalReflection(text) { update(r => {
+        if (!r.ending) return false
+        r.finalReflection = text.slice(0, 160)
       }) },
     }
   })
