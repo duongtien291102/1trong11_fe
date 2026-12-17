@@ -3,7 +3,7 @@ import { crime, eventById, ids } from './catalog.ts'
 import { migrateRngState, seedValue } from './random.ts'
 import { defaultMeta } from './spawn.ts'
 import { defaultArchetypeScores, phaseOf } from './rules.ts'
-import type { Actor, Meta, Run } from './types.ts'
+import type { Actor, AutoCanteenSettings, Meta, Run } from './types.ts'
 
 export const saveKey = 'prison_sim_save_v2_4'
 export const metaKey = 'prison_sim_meta_v2_3'
@@ -76,6 +76,8 @@ const autoCanteenSchema = z.object({
   letter: z.boolean(),
   lawyer: z.boolean(),
   discipline: z.boolean(),
+  countrySpecialty1: z.boolean().optional(),
+  countrySpecialty2: z.boolean().optional(),
 })
 const runSchema = z.object({
   version:z.literal('2.4'),seed:z.string(),meta:metaSchema,settings:z.object({showRealWorldFacts:z.boolean(),autoCanteen:autoCanteenSchema.optional()}),
@@ -278,4 +280,25 @@ export function saveHistory(storage: Storage | undefined, history: Run[]) {
   if (!storage) return
   const compact = history.slice(0, 20).map(r => ({ ...r, microEventLog: [] }))
   storage.setItem(historyKey, JSON.stringify(compact))
+}
+
+export const autoCanteenPrefKey = '1in11m.autoCanteen.v1'
+
+export function loadAutoCanteenPref(storage?: Storage): AutoCanteenSettings | null {
+  try {
+    const raw = storage?.getItem(autoCanteenPrefKey)
+    if (!raw) return null
+    const parsed = autoCanteenSchema.safeParse(JSON.parse(raw))
+    return parsed.success ? parsed.data : null
+  } catch {
+    return null
+  }
+}
+
+export function saveAutoCanteenPref(storage: Storage | undefined, cfg: AutoCanteenSettings) {
+  try {
+    storage?.setItem(autoCanteenPrefKey, JSON.stringify(cfg))
+  } catch {
+    // ignore storage quota errors
+  }
 }

@@ -334,3 +334,40 @@ test('autoCanteen purchases medicine when enabled and health is below threshold'
   assert.equal(s2.getState().run!.player.lawyerBonus, 0)
   assert.ok(!s2.getState().run!.eventLog.some(e => e.title === 'Tự động chi tiêu'))
 })
+
+test('autoCanteen preference persists across new runs and auto-buys country specialty items', () => {
+  const storage = memoryStorage()
+  const s1 = createGameSession(storage)
+  s1.getState().start('Lan', undefined, 'seed-auto-pref-1')
+  s1.getState().setAutoCanteen({
+    enabled: true,
+    medicine: false,
+    discipline: false,
+    letter: false,
+    lawyer: false,
+    countrySpecialty1: true,
+    countrySpecialty2: false,
+  })
+
+  // Start a fresh session using the same storage (simulating a new run after reload)
+  storage.removeItem('prison_sim_save_v2_4')
+  const s2 = createGameSession(storage)
+  s2.getState().start('Lan', undefined, 'seed-auto-pref-2')
+  assert.equal(s2.getState().run?.settings.autoCanteen?.enabled, true)
+  assert.equal(s2.getState().run?.settings.autoCanteen?.countrySpecialty1, true)
+
+  s2.setState(s => ({
+    ...s,
+    status: 'running',
+    run: {
+      ...s.run!,
+      pending: null,
+      pauseReason: '',
+      player: { ...s.run!.player, stats: { ...s.run!.player.stats, health: 80, sanity: 50, funds: 120 } },
+    },
+  }))
+  s2.getState().advanceMonth()
+  const run2 = s2.getState().run!
+  assert.equal(run2.player.spentMonth, 1)
+  assert.ok(run2.eventLog.some(e => e.month === 1 && e.title === 'Tự động chi tiêu'))
+})

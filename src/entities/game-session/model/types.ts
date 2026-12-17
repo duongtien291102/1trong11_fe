@@ -119,6 +119,8 @@ export interface AutoCanteenSettings {
   letter: boolean
   lawyer: boolean
   discipline: boolean
+  countrySpecialty1?: boolean
+  countrySpecialty2?: boolean
 }
 export interface Meta { isFirstRun: boolean; hasCompletedRun: boolean; unlockedCountries: CountryId[] }
 export interface Run {

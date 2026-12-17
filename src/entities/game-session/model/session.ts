@@ -3,7 +3,7 @@ import type { AutoCanteenSettings, CountryId, Meta, Purchase, ReflectionMileston
 import { advance, autoSpeed, buy, choose } from './engine.ts'
 import { clamp, defaultAutoCanteen } from './rules.ts'
 import { defaultMeta, spawn } from './spawn.ts'
-import { loadHistory, loadSession, metaKey, saveHistory, saveKey } from './storage.ts'
+import { loadAutoCanteenPref, loadHistory, loadSession, metaKey, saveAutoCanteenPref, saveHistory, saveKey } from './storage.ts'
 import { migrateSaveGame_v2_3_to_v2_4 } from './storage.ts'
 import type { MpRoomStateResponse } from '../api/multiplayerApi.ts'
 import { consequenceTagDefinitions } from './tag-engine.ts'
@@ -52,6 +52,8 @@ export function createGameSession(storage?: Storage) {
       start(name,requested,seed) {
         if (get().run) return
         const run = spawn(seed ?? crypto.randomUUID(),get().meta,requested,name)
+        const savedAuto = loadAutoCanteenPref(storage)
+        if (savedAuto) run.settings.autoCanteen = { ...defaultAutoCanteen(), ...savedAuto }
         set({run,month:0,status:'paused',meta:run.meta})
       },
       continueFromRoom(state) {
@@ -130,6 +132,7 @@ export function createGameSession(storage?: Storage) {
         const next: AutoCanteenSettings = { ...current, ...patch }
         next.medicineBelow = Math.round(clamp(next.medicineBelow, 10, 95))
         r.settings.autoCanteen = next
+        saveAutoCanteenPref(storage, next)
       }) },
       note(text) { update(r => {
         if (r.ending || !text.trim()) return false

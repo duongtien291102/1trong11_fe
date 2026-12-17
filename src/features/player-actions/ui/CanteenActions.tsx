@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
-import { clamp, defaultAutoCanteen, formatFunds, gameSession, purchaseAllowed, purchaseCategoryLabels, purchaseRiskChance, purchases, purchasesForCountry, type Actor, type Purchase, type PurchaseCategory } from '../../../entities/game-session'
+import { clamp, countrySpecialtyPurchases, defaultAutoCanteen, formatFunds, gameSession, purchaseAllowed, purchaseCategoryLabels, purchaseRiskChance, purchases, purchasesForCountry, type Actor, type Purchase, type PurchaseCategory } from '../../../entities/game-session'
 import './actions.css'
 
 const categories: PurchaseCategory[] = ['canteen', 'inmate', 'black_market']
@@ -45,6 +45,9 @@ export function CanteenActions() {
   const visibleCategories: PurchaseCategory[] = p.flags.hasInmateContact ? categories : ['canteen', 'black_market']
   const effectiveTab: PurchaseCategory = visibleCategories.includes(activeTab) ? activeTab : 'canteen'
   const availablePurchases = purchasesForCountry(p.countryId, effectiveTab)
+  const [spec1Id, spec2Id] = countrySpecialtyPurchases(p.countryId)
+  const spec1 = purchases[spec1Id]
+  const spec2 = purchases[spec2Id]
 
   return (
     <section className="card action-panel" aria-labelledby="canteen-heading">
@@ -106,7 +109,7 @@ export function CanteenActions() {
             />
             <strong>Tự động chi</strong>
           </label>
-          <span className="auto-canteen-hint">Tối đa 1 món/tháng khi đủ tiền</span>
+          <span className="auto-canteen-hint">Tối đa 1 món/tháng · Tự lưu mặc định cho ván sau</span>
         </div>
 
         <fieldset className="auto-canteen-options" disabled={!auto.enabled || Boolean(run.ending)}>
@@ -183,6 +186,28 @@ export function CanteenActions() {
             />
             <span className="auto-opt-text">
               <strong>Tư vấn luật (+5% kỳ xét)</strong> (trước kỳ xét giảm án định kỳ mỗi 12 tháng)
+            </span>
+          </label>
+
+          <label className="auto-opt">
+            <input
+              type="checkbox"
+              checked={Boolean(auto.countrySpecialty1)}
+              onChange={e => updateAuto({ countrySpecialty1: e.target.checked })}
+            />
+            <span className="auto-opt-text">
+              <strong>{spec1.name}</strong> (khi tinh thần hoặc sức khỏe dưới 65)
+            </span>
+          </label>
+
+          <label className="auto-opt">
+            <input
+              type="checkbox"
+              checked={Boolean(auto.countrySpecialty2)}
+              onChange={e => updateAuto({ countrySpecialty2: e.target.checked })}
+            />
+            <span className="auto-opt-text">
+              <strong>{spec2.name}</strong> (khi tiền lưu ký dư từ {formatFunds(spec2.cost + 40, p.countryId)})
             </span>
           </label>
         </fieldset>

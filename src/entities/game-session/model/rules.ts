@@ -21,6 +21,17 @@ export function defaultAutoCanteen(): AutoCanteenSettings {
     letter: true,
     lawyer: true,
     discipline: true,
+    countrySpecialty1: false,
+    countrySpecialty2: false,
+  }
+}
+
+export function countrySpecialtyPurchases(countryId: Actor['countryId']): [Purchase, Purchase] {
+  switch (countryId) {
+    case 'VN': return ['vn_care_pack', 'vn_vocational_books']
+    case 'US': return ['us_commissary_snack', 'us_phone_card']
+    case 'SV': return ['sv_ration_trade', 'sv_cell_protection']
+    case 'NO': return ['no_grocery_cook', 'no_course_material']
   }
 }
 

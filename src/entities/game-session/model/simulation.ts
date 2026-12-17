@@ -5,7 +5,7 @@ import { factFor } from './facts.ts'
 import { applyMonthlyEvents } from './monthlyEvents.ts'
 import { monthlyEntry } from './monthlyJournal.ts'
 import { migrateRngState, nextRNG, random } from './random.ts'
-import { assess, changeStats, outsideMonth, phaseOf, prisonMonth, purchase, purchaseAllowed, syncInmateContact } from './rules.ts'
+import { assess, changeStats, countrySpecialtyPurchases, outsideMonth, phaseOf, prisonMonth, purchase, purchaseAllowed, syncInmateContact } from './rules.ts'
 import { applyChoiceTags, consequenceTagDefinitions, processExpiredTags } from './tag-engine.ts'
 import {
   ENDING_PRIORITY,
@@ -136,6 +136,13 @@ function pickAutoCanteen(a: Actor, cfg: AutoCanteenSettings | undefined, month: 
     (a.served + 1) % 12 === 0 &&
     (a.served + 1) / a.sentenceTotal >= country(a.countryId).gameplayTuning.minSentenceRatioForReview
   if (cfg.lawyer && upcomingReview && purchaseAllowed(a, 'lawyer', month)) return 'lawyer'
+  const [spec1, spec2] = countrySpecialtyPurchases(a.countryId)
+  if (cfg.countrySpecialty1 && (a.stats.sanity < 65 || a.stats.health < 65) && purchaseAllowed(a, spec1, month)) {
+    return spec1
+  }
+  if (cfg.countrySpecialty2 && a.stats.funds >= purchases[spec2].cost + 40 && purchaseAllowed(a, spec2, month)) {
+    return spec2
+  }
   return null
 }
 
