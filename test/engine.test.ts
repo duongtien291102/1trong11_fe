@@ -14,7 +14,7 @@ import {
   purchasesForCountry,
   sources,
 } from '../src/entities/game-session/model/catalog.ts'
-import { advance, autoSpeed, choose, endingLabel, isPeacemaker, resolveNpcPolicy } from '../src/entities/game-session/model/engine.ts'
+import { advance, autoSpeed, buy, choose, endingLabel, isPeacemaker, resolveNpcPolicy } from '../src/entities/game-session/model/engine.ts'
 import { formatFunds } from '../src/entities/game-session/model/currency.ts'
 import { applyMonthlyEvents } from '../src/entities/game-session/model/monthlyEvents.ts'
 import { choiceActualCost, resolveChoice, selectEvent } from '../src/entities/game-session/model/events.ts'
@@ -310,6 +310,66 @@ test('inmate trade and black market purchases share 1/month cap, scale risk by c
   assert.equal(sawCleanPhone, true)
   assert.equal(sawCaughtPhone, true)
   assert.equal(sawGangTag, true)
+})
+
+test('logic audit fixes: hooch lethal ending, GOOD_CONDUCT loss on caught purchase, solitary lock, SOCIALIZE no-debt, VN no gang tag', () => {
+  const allMeta = { isFirstRun: false, hasCompletedRun: true, unlockedCountries: ['US', 'VN', 'SV', 'NO'] as const }
+
+  // 1. Lethal bm_hooch triggers DECEASED immediately on buy()
+  const lethalRun = spawn('audit-hooch', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'VN')
+  lethalRun.currentMonth = 5
+  lethalRun.player.stats = { health: 4, sanity: 50, rehab: 50, respect: 40, funds: 200 }
+  assert.equal(buy(lethalRun, 'bm_hooch'), true)
+  assert.equal(lethalRun.player.stats.health, 0)
+  assert.equal(lethalRun.ending, 'DECEASED')
+  assert.equal(lethalRun.currentPhase, 'ENDING')
+
+  // 2. Caught black market purchase immediately expires GOOD_CONDUCT
+  let verifiedGoodConductLoss = false
+  for (let i = 1; i <= 40; i++) {
+    const a = spawn(`audit-gc-${i}`, { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'SV').player
+    a.stats = { health: 60, sanity: 50, rehab: 50, respect: 40, funds: 300 }
+    a.tags = [{ id: 'GOOD_CONDUCT', sourceEvent: 'EVT_TEST', sourceChoice: '0', createdAt: 1, expiresAt: null, intensity: 1 }]
+    const res = purchaseWithOutcome(a, 'bm_burner_phone', 6)
+    if (res.caught) {
+      assert.equal(a.tags.find(t => t.id === 'GOOD_CONDUCT')?.expiresAt, 6)
+      verifiedGoodConductLoss = true
+      break
+    }
+  }
+  assert.equal(verifiedGoodConductLoss, true)
+
+  // 3. Solitary confinement blocks canteen/inmate/black_market except lawyer
+  const sol = spawn('audit-sol', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'US').player
+  sol.stats.funds = 300
+  sol.flags.hasInmateContact = true
+  sol.flags.solitaryMonths = 2
+  assert.equal(purchaseWithOutcome(sol, 'medicine', 1).ok, false)
+  assert.equal(purchaseWithOutcome(sol, 'inmate_laundry', 1).ok, false)
+  assert.equal(purchaseWithOutcome(sol, 'bm_hooch', 1).ok, false)
+  assert.equal(purchaseWithOutcome(sol, 'lawyer', 1).ok, true)
+
+  // 4. SOCIALIZE does not drive funds negative when funds < 10
+  const broke = spawn('audit-soc', { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'VN').player
+  broke.stats = { health: 80, sanity: 80, rehab: 60, respect: 30, funds: 5 }
+  broke.flags.familySupport = 0
+  prisonMonth(broke, 'SOCIALIZE', false, () => {})
+  assert.equal(broke.stats.funds, 5)
+  assert.equal(broke.stats.respect, 31)
+
+  // 5. bm_contraband_deal in VN (hasGangs=false) does not attach GANG_MEMBER tag
+  let verifiedVnNoGang = false
+  for (let i = 1; i <= 40; i++) {
+    const vn = spawn(`audit-vn-deal-${i}`, { ...allMeta, unlockedCountries: [...allMeta.unlockedCountries] }, 'VN').player
+    vn.stats = { health: 70, sanity: 60, rehab: 50, respect: 40, funds: 300 }
+    const res = purchaseWithOutcome(vn, 'bm_contraband_deal', 4)
+    if (res.ok && !res.caught) {
+      assert.equal((vn.tags ?? []).some(t => t.id === 'GANG_MEMBER'), false)
+      verifiedVnNoGang = true
+      break
+    }
+  }
+  assert.equal(verifiedVnNoGang, true)
 })
 
 test('sentence reduction cap 50%, <=6m release, and addSentenceMonths', () => {

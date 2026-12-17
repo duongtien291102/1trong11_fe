@@ -1,5 +1,5 @@
-import { country, policy, purchases } from './catalog.ts'
-import { purchaseWithOutcome, syncInmateContact } from './rules.ts'
+import { country, ids, policy, purchases } from './catalog.ts'
+import { assess, purchaseWithOutcome, syncInmateContact } from './rules.ts'
 import { defaultContent, resolveMonth } from './simulation.ts'
 import type { Actor, CountryId, Run } from './types.ts'
 
@@ -80,6 +80,17 @@ export function buy(run: Run, action: keyof typeof purchases) {
     title,
     text: `${spec.name} · −${spec.cost}${detail}${unlockNote}`,
   })
+  assess(run.player)
+  if (run.player.status === 'DECEASED') {
+    run.ending = 'DECEASED'
+    run.currentPhase = 'ENDING'
+    run.microEventLog = []
+    run.comparison = structuredClone([run.player, ...run.npcs])
+    run.comparisonMonth = run.currentMonth
+    run.meta = { isFirstRun: false, hasCompletedRun: true, unlockedCountries: [...ids] }
+    run.pauseReason = 'Sức khỏe đã kiệt quệ.'
+    return true
+  }
   run.pauseReason = stopReason(run.player, before)
   return true
 }

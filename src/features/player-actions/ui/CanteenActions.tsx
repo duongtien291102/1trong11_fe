@@ -10,6 +10,7 @@ function disabledReason(p: Actor, action: Purchase, month: number, pending: stri
   if (pending) return 'Đang chờ xử lý biến cố'
   if (p.status !== 'IN_PRISON') return 'Chỉ dùng trong trại giam'
   if (p.spentMonth === month) return 'Đã chi tiêu 1 lần trong tháng này'
+  if (p.flags.solitaryMonths > 0 && action !== 'lawyer') return 'Đang bị biệt giam — chỉ có thể liên hệ luật sư'
   if (item.countries && !item.countries.includes(p.countryId)) return 'Không bán tại quốc gia này'
   if (item.excludedCountries && item.excludedCountries.includes(p.countryId)) return 'Không khả dụng tại quốc gia này'
   if (action === 'letter') {
