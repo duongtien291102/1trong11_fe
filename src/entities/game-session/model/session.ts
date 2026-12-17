@@ -4,12 +4,19 @@ import { advance, autoSpeed, buy, choose } from './engine.ts'
 import { clamp, defaultAutoCanteen } from './rules.ts'
 import { defaultMeta, spawn } from './spawn.ts'
 import { loadHistory, loadSession, metaKey, saveHistory, saveKey } from './storage.ts'
+import { migrateSaveGame_v2_3_to_v2_4 } from './storage.ts'
+import type { MpRoomStateResponse } from '../api/multiplayerApi.ts'
+import { consequenceTagDefinitions } from './tag-engine.ts'
+import { phaseOf } from './rules.ts'
+import { npcStep } from './simulation.ts'
+import { country, crime } from './catalog.ts'
 
 export const speeds = [1, 2, 4, 16] as const
 export type Speed = (typeof speeds)[number]
 export const baseMonthMs = 5000
 interface GameSession {
   month:number; status:'ready'|'running'|'paused'; speed:Speed; run:Run|null; history:Run[]; meta:Meta; error:string
+  continueFromRoom: (state: MpRoomStateResponse) => void
   start:(name?:string,requested?:CountryId,seed?:string) => void
   nextRun:() => void; abandonRun:() => void; play:() => void; pause:() => void; advanceMonth:() => void; setSpeed:(s:Speed) => void
   setStance:(s:Stance) => void; buy:(action:Purchase) => void; choose:(id:string,index:number,month:number) => void
@@ -46,6 +53,53 @@ export function createGameSession(storage?: Storage) {
         if (get().run) return
         const run = spawn(seed ?? crypto.randomUUID(),get().meta,requested,name)
         set({run,month:0,status:'paused',meta:run.meta})
+      },
+      continueFromRoom(state) {
+        const solo = state.soloState
+        if (!solo || solo.player.id !== state.myPrivate.id || state.room.status !== 'finished') throw new Error('Thiếu hồ sơ chuyển ván.')
+        const seed = `mp:${state.room.id}:${solo.player.id}`
+        if (get().run?.seed === seed) return
+        const meta = get().meta
+        const p = solo.player
+        const run = spawn(seed, { ...meta, unlockedCountries: [p.countryId] }, p.countryId, p.name)
+        run.meta = structuredClone(meta)
+        for (const actor of [run.player, ...run.npcs]) {
+          actor.crimeId = p.crimeId
+          actor.stats = { ...state.room.initialStats }
+          actor.sentenceTotal = state.room.sentenceTotal
+          actor.sentenceRemaining = state.room.sentenceTotal
+        }
+        Object.assign(run.player, { stats: { ...p.stats }, flags: { ...p.flags }, served: p.served, postMonth: p.postMonth,
+          cleanMonths: p.cleanMonths, sentenceRemaining: p.sentenceRemaining, sentenceTotal: p.sentenceTotal,
+          rng: solo.rngState.seed, rngState: { ...solo.rngState } })
+        run.player.tags = consequenceTagDefinitions.filter(tag => p.consequenceTags.includes(tag.id)).map(tag => ({
+          id: tag.id, sourceEvent: 'MP', sourceChoice: '', createdAt: solo.currentMonth, expiresAt: null, intensity: 1,
+        }))
+        run.currentMonth = run.lastResolvedMonth = run.comparisonMonth = solo.currentMonth
+        for (const npc of run.npcs) {
+          const rules = country(npc.countryId).gameplayTuning.features
+          npc.flags.familySupport = rules.allowFamilyVisit ? state.room.familySupport : 0
+          npc.flags.gangTier = rules.hasGangs ? crime(p.crimeId)?.defaultGangTierIfHasGangs ?? 0 : 0
+          npc.flags.isWrongful = p.flags.isWrongful
+          for (let month = 1; month <= solo.currentMonth; month++) npcStep(npc, month, meta.isFirstRun)
+        }
+        run.phase = phaseOf(run.player)
+        run.rngState = { ...solo.rngState }
+        run.currentStance = state.myPrivate.committedStance ?? state.myPrivate.intendedStance ?? solo.currentStance ?? 'LAY_LOW'
+        run.comparison = structuredClone([run.player, ...run.npcs])
+        run.pauseReason = 'Bạn là người cuối phòng. Tiếp tục ở chế độ chơi đơn.'
+        run.eventLog = [...solo.eventLog, { month: solo.currentMonth, title: 'Chuyển sang chơi đơn', text: run.pauseReason }]
+        run.pendingEffects = solo.pendingEffects.map((e, i) => ({ id: `mp-${i}`, sourceEventId: 'MP',
+          triggerMonth: e.triggerMonth, effects: { stats: e.stats } }))
+        const raw = JSON.stringify({ ...run, speed: 1 })
+        const checked = migrateSaveGame_v2_3_to_v2_4(raw, storage)
+        if (!checked.data) throw new Error('Không đọc được hồ sơ chuyển ván.')
+        if (storage) {
+          const previous = storage.getItem(saveKey)
+          if (previous) storage.setItem(`${saveKey}_before_${seed}`, previous)
+          storage.setItem(saveKey, raw)
+        }
+        set({run: checked.data, month: run.currentMonth, meta, status: 'paused', speed: 1})
       },
       nextRun() {
         if (!get().run?.ending) return

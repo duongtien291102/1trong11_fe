@@ -5,17 +5,31 @@ import {
   gameSession,
   getClientSaveId,
   hydrateCatalog,
+  loadCurrentMpRoomId,
   pushRemoteSave,
+  type MpRoomStateResponse,
 } from '../../../entities/game-session'
 import { useSessionClock } from '../../../features/session-playback'
 import { EntryScreen } from './EntryScreen'
+import { MPGameScreen } from './MPGameScreen'
+import { MultiplayerLobby } from './MultiplayerLobby'
 import { SessionScreen } from './SessionScreen'
 import './game.css'
+
+function readMpInviteFromUrl(): string {
+  if (typeof window === 'undefined') return ''
+  return new URLSearchParams(window.location.search).get('mp')?.trim() ?? ''
+}
 
 export function GamePage() {
   useSessionClock()
   const run = useStore(gameSession, s => s.run)
-  const [screen, setScreen] = useState<'entry' | 'session'>(() => (gameSession.getState().run ? 'session' : 'entry'))
+  const [inviteCode] = useState<string>(() => readMpInviteFromUrl())
+  const [mpSession, setMpSession] = useState<{ state: MpRoomStateResponse; token: string } | null>(null)
+  const [screen, setScreen] = useState<'entry' | 'session' | 'mp-lobby' | 'mp-game'>(() => {
+    if (readMpInviteFromUrl() || loadCurrentMpRoomId()) return 'mp-lobby'
+    return gameSession.getState().run ? 'session' : 'entry'
+  })
   const [dark, setDark] = useState(true)
   const [largeFont, setLargeFont] = useState(false)
   const [apiState, setApiState] = useState<'loading' | 'ready' | 'offline'>('loading')
@@ -103,8 +117,39 @@ export function GamePage() {
           <button type="button" onClick={() => syncCatalog()}>Thử lại</button>
         </div>
       )}
-      {screen === 'entry' || !run ? (
-        <EntryScreen onEnter={enter} onTheme={toggleTheme} onFont={toggleFont} largeFont={largeFont} />
+      {screen === 'mp-game' && mpSession ? (
+        <MPGameScreen
+          initialState={mpSession.state}
+          onSolo={() => { setMpSession(null); setScreen('session') }}
+          token={mpSession.token}
+          onLeave={() => {
+            setMpSession(null)
+            setScreen('entry')
+          }}
+          onTheme={toggleTheme}
+          onFont={toggleFont}
+          largeFont={largeFont}
+        />
+      ) : screen === 'mp-lobby' ? (
+        <MultiplayerLobby
+          initialRoomCode={inviteCode}
+          onBack={() => setScreen('entry')}
+          onEnterGame={(state, token) => {
+            setMpSession({ state, token })
+            setScreen('mp-game')
+          }}
+          onTheme={toggleTheme}
+          onFont={toggleFont}
+          largeFont={largeFont}
+        />
+      ) : screen === 'entry' || !run ? (
+        <EntryScreen
+          onEnter={enter}
+          onMultiplayer={() => setScreen('mp-lobby')}
+          onTheme={toggleTheme}
+          onFont={toggleFont}
+          largeFont={largeFont}
+        />
       ) : (
         <SessionScreen onRestart={restartToMenu} onTheme={toggleTheme} onFont={toggleFont} largeFont={largeFont} />
       )}

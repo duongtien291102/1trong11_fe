@@ -69,6 +69,48 @@
 .instruction-actions { display: flex; justify-content: center; padding-top: .35rem; border-top: 1px solid var(--line); }
 .instruction-close-btn { min-width: 8.5rem; background: var(--teal) !important; color: var(--on-teal) !important; border-color: var(--teal) !important; font-weight: 650; }
 .instruction-close-btn:hover { opacity: .92; }
+.start-dock > button:not(.primary) { min-height: 3.2rem; padding: 0 .95rem; white-space: nowrap; }
+.mp-lobby { max-width: 64rem; margin: 0 auto; padding: 1.2rem clamp(1rem, 2vw, 2rem) 3rem; display: grid; gap: 1.2rem; }
+.mp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.1rem; }
+.mp-card { display: grid; gap: .8rem; align-content: start; }
+.mp-form { display: grid; gap: .75rem; }
+.mp-form label { display: grid; gap: .3rem; font-size: .9rem; }
+.mp-form input { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); font: inherit; }
+.mp-error { color: #f87171; font-size: .86rem; margin: 0; }
+.mp-note { color: var(--accent); font-size: .86rem; margin: 0; }
+.mp-banner { padding: .75rem 1rem; border: 1px solid #f87171; border-radius: 4px; color: #fecaca; background: rgba(127, 29, 29, .28); }
+.mp-room-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; }
+.mp-share-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mp-room-meta { display: grid; gap: .35rem; padding: .8rem; border: 1px solid var(--line); border-radius: 4px; font-size: .92rem; }
+.mp-slots { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.mp-slot { display: flex; justify-content: space-between; align-items: center; padding: .65rem .8rem; border: 1px solid var(--line); border-radius: 4px; }
+.mp-slot.empty { color: var(--muted); border-style: dashed; }
+.mp-slot-main { display: grid; gap: .2rem; }
+.mp-slot-name { display: flex; align-items: center; gap: .45rem; }
+.mp-badge-self { font-size: .72rem; font-weight: 600; padding: .1rem .45rem; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
+.mp-presence { display: flex; align-items: center; gap: .4rem; font-size: .75rem; font-style: italic; color: var(--muted); }
+.mp-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.mp-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .4rem; }
+.mp-speed button { min-width: 44px; min-height: 44px; }
+.mp-outcome { max-width: 66rem; margin-inline: auto; padding: clamp(1rem, 4vw, 3rem); }
+.mp-outcome h1, .mp-outcome p { margin: 0; }
+.mp-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+.mp-results article { min-width: 0; border: 1px solid var(--line); padding: 1rem; overflow-wrap: anywhere; }
+.mp-results article h2 { margin: 0 0 .4rem; }
+.mp-results dl { display: grid; gap: .5rem; border-top: 1px solid var(--line); padding-top: .75rem; margin-bottom: 0; }
+.mp-results dl div { display: flex; justify-content: space-between; gap: .5rem; }
+.mp-results dt { color: var(--muted); }
+.mp-results dd { margin: 0; font-variant-numeric: tabular-nums; }
+.mp-outcome button { min-height: 44px; }
+.mp-vote-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding-block: .5rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.mp-vote-row button { min-height: 44px; max-width: 100%; white-space: normal; }
+.mp-chat-buttons button { min-height: 44px; white-space: normal; }
+.mp-chat-history { margin: 0; padding: 0; list-style: none; max-height: 18rem; overflow: auto; }
+.mp-chat-history li { padding: .55rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.mp-chat-history time { margin-inline-start: .65rem; color: var(--muted); font-size: .85em; }
+.mp-game-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 1.2rem; padding: 1.25rem clamp(1rem, 1.55vw, 2rem); max-width: 96rem; margin: 0 auto; align-items: start; }
+.mp-stance-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .6rem; }
+@media (max-width: 860px) { .mp-game-grid { grid-template-columns: 1fr; } }
 .transport { position: sticky; top: 0; z-index: 20; padding: .6rem clamp(1rem,1.55vw,2rem); border-bottom: 1px solid var(--line); background: var(--bg); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); }
 .transport-head { display: flex; gap: 1rem; align-items: flex-end; margin-bottom: .8rem; }
 .transport-head h1 { font: 700 1.18rem var(--serif); margin: 0; display: flex; align-items: center; gap: .5rem; }

@@ -1,0 +1,329 @@
+import type { CountryId, Stance } from '../model/types'
+
+export type MpRoomStatus = 'lobby' | 'playing' | 'finished'
+export type MpPlayerStatus =
+  | 'in_prison'
+  | 'released'
+  | 'deceased'
+  | 'escaped'
+  | 'exonerated'
+  | 'recidivist'
+  | 'kicked'
+export type MpSpeed = 1 | 4 | 16
+export type HealthBand = 'khỏe' | 'mệt' | 'yếu' | 'nguy kịch'
+export type PresenceStatus = 'active' | 'idle' | 'offline'
+export type QuickChatCode =
+  | 'COME_HARD_LABOR'
+  | 'I_PICK_TRAIN_STUDY'
+  | 'I_PICK_SOCIALIZE'
+  | 'I_PICK_LAY_LOW'
+  | 'I_AM_AFK'
+  | 'WAIT_FOR_ME'
+
+export interface MpStats {
+  health: number
+  sanity: number
+  rehab: number
+  respect: number
+  funds: number
+}
+
+export interface MpRoomView {
+  id: string
+  roomCode: string
+  seed: string
+  countryId: CountryId
+  crimeId: string
+  sentenceTotal: number
+  initialStats: MpStats
+  familySupport: number
+  hostPlayerId: string | null
+  currentMonth: number
+  status: MpRoomStatus
+  maxPlayers: number
+  sharedSpeed: MpSpeed
+  sharedSpeedUpdatedBy: string | null
+  sharedSpeedUpdatedAt: string | null
+  currentTurnStartedAt: string | null
+  createdAt: string
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+export interface PublicPlayerView {
+  id: string
+  name: string
+  currentMonth: number
+  status: MpPlayerStatus
+  health: HealthBand
+  respect: number
+  gangTier: number
+  solitaryMonths: number
+  intendedStance: Stance | null
+  committedStance: Stance | null
+  lastSeenAt: string
+  presenceStatus: PresenceStatus
+}
+
+export interface PrivatePlayerView extends PublicPlayerView {
+  stats: MpStats
+  isSnitch: boolean
+  isWrongful: boolean
+  consequenceTags: string[]
+  pendingEffects: Array<{ triggerMonth: number; stats?: Partial<MpStats>; note?: string }>
+  sentenceTotal?: number
+  sentenceRemaining?: number
+  recentLogs?: Array<{ month: number; title: string; text: string }>
+}
+
+export interface MpMessageView {
+  id: string
+  roomId: string
+  playerId: string
+  presetCode: QuickChatCode
+  text: string
+  createdAt: string
+}
+
+export interface MpCreateOrJoinResponse {
+  room: MpRoomView
+  me: {
+    id: string
+    name: string
+    playerToken: string
+  }
+}
+
+export interface MpRoomStateResponse {
+  soloState?: {
+    currentMonth: number
+    currentStance: Stance | null
+    rngState: { seed: number; counter: number }
+    player: {
+      id: string; name: string; countryId: CountryId; crimeId: string; stats: MpStats
+      flags: { familySupport: number; gangTier: number; strikes: number; solitaryMonths: number; isSnitch: boolean; isWrongful: boolean }
+      served: number; postMonth: number; cleanMonths: number; sentenceRemaining: number; sentenceTotal: number
+      consequenceTags: string[]
+    }
+    eventLog: { month: number; title: string; text: string }[]
+    pendingEffects: PrivatePlayerView['pendingEffects']
+  }
+  kickVotes?: {
+    targetPlayerId: string
+    votes: number
+    needed: number
+    passed: boolean
+    hasVoted: boolean
+  }[]
+  mpVersion: '2.5-mp-alpha'
+  room: MpRoomView
+  players: PublicPlayerView[]
+  myPrivate: PrivatePlayerView
+  recentChats: MpMessageView[]
+}
+
+export class MultiplayerApiError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly details?: Record<string, unknown>
+
+  constructor(status: number, code: string, message: string, details?: Record<string, unknown>) {
+    super(message)
+    this.name = 'MultiplayerApiError'
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+export interface MpApiOptions {
+  baseUrl?: string
+  fetchImpl?: typeof fetch
+  signal?: AbortSignal
+}
+
+function defaultBaseUrl(): string {
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env
+  const root = (env?.VITE_API_URL ?? '').replace(/\/$/, '')
+  return `${root}/api/mp`
+}
+
+interface MpEnvelope<T> {
+  ok?: boolean
+  data?: T
+  error?: { code?: string; message?: string; details?: Record<string, unknown> }
+}
+
+async function mpRequest<T>(
+  path: string,
+  init: RequestInit,
+  options: MpApiOptions = {},
+): Promise<T> {
+  const fetchFn = options.fetchImpl ?? globalThis.fetch
+  const baseUrl = (options.baseUrl ?? defaultBaseUrl()).replace(/\/$/, '')
+  const response = await fetchFn(`${baseUrl}${path}`, {
+    ...init,
+    signal: options.signal,
+  })
+
+  let payload: MpEnvelope<T> | null = null
+
+  try {
+    payload = (await response.json()) as MpEnvelope<T>
+  } catch {
+    payload = null
+  }
+
+  if (!response.ok || !payload?.ok) {
+    const code = payload?.error?.code ?? (response.status >= 500 ? 'INTERNAL' : 'REQUEST_FAILED')
+    const message = payload?.error?.message ?? `Yêu cầu thất bại (${response.status}).`
+    throw new MultiplayerApiError(response.status, code, message, payload?.error?.details)
+  }
+
+  return payload.data as T
+}
+
+export function createMpRoom(input: { hostName: string }, options?: MpApiOptions): Promise<MpCreateOrJoinResponse> {
+  return mpRequest<MpCreateOrJoinResponse>(
+    '/rooms',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    },
+    options,
+  )
+}
+
+export function joinMpRoom(
+  roomRef: string,
+  input: { playerName: string },
+  options?: MpApiOptions,
+): Promise<MpCreateOrJoinResponse> {
+  return mpRequest<MpCreateOrJoinResponse>(
+    `/rooms/${encodeURIComponent(roomRef)}/join`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    },
+    options,
+  )
+}
+
+function validVoteCounts(value: unknown): value is { targetPlayerId: string; votes: number; needed: number; passed: boolean } {
+  if (!value || typeof value !== 'object') return false
+  return 'targetPlayerId' in value && typeof value.targetPlayerId === 'string'
+    && 'votes' in value && typeof value.votes === 'number' && Number.isSafeInteger(value.votes) && value.votes >= 0
+    && 'needed' in value && typeof value.needed === 'number' && Number.isSafeInteger(value.needed) && value.needed > 0
+    && 'passed' in value && typeof value.passed === 'boolean'
+}
+
+export async function getMpRoom(
+  roomRef: string,
+  playerToken: string,
+  options?: MpApiOptions,
+): Promise<MpRoomStateResponse> {
+  const state = await mpRequest<MpRoomStateResponse>(
+    `/rooms/${encodeURIComponent(roomRef)}`,
+    {
+      method: 'GET',
+      headers: { 'X-Player-Token': playerToken },
+    },
+    options,
+  )
+  if (state.kickVotes !== undefined && (!Array.isArray(state.kickVotes) ||
+    !state.kickVotes.every(v => validVoteCounts(v) && typeof v.hasVoted === 'boolean'))) {
+    throw new MultiplayerApiError(502, 'INVALID_RESPONSE', 'Dữ liệu phiếu của phòng không hợp lệ.')
+  }
+  return state
+}
+
+export function setMpIntendedStance(
+  roomRef: string,
+  playerToken: string,
+  intendedStance: Stance,
+  options?: MpApiOptions,
+): Promise<{ ok: true; intendedStance: Stance }> {
+  return mpRequest<{ ok: true; intendedStance: Stance }>(
+    `/rooms/${encodeURIComponent(roomRef)}/stance`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
+      body: JSON.stringify({ intendedStance }),
+    },
+    options,
+  )
+}
+
+export function commitMpStance(
+  roomRef: string,
+  playerToken: string,
+  stance: Stance,
+  options?: MpApiOptions,
+): Promise<{ ok: true; committedStance: Stance; allCommitted: boolean; resolved?: boolean; myPrivate?: PrivatePlayerView }> {
+  return mpRequest<{ ok: true; committedStance: Stance; allCommitted: boolean; resolved?: boolean; myPrivate?: PrivatePlayerView }>(
+    `/rooms/${encodeURIComponent(roomRef)}/commit`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
+      body: JSON.stringify({ stance }),
+    },
+    options,
+  )
+}
+
+export function setMpSharedSpeed(
+  roomRef: string,
+  playerToken: string,
+  speed: MpSpeed,
+  options?: MpApiOptions,
+): Promise<{ ok: true; sharedSpeed: MpSpeed }> {
+  return mpRequest<{ ok: true; sharedSpeed: MpSpeed }>(
+    `/rooms/${encodeURIComponent(roomRef)}/speed`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
+      body: JSON.stringify({ speed }),
+    },
+    options,
+  )
+}
+
+export function sendMpQuickChat(
+  roomRef: string,
+  playerToken: string,
+  presetCode: QuickChatCode,
+  options?: MpApiOptions,
+): Promise<{ ok: true; messageId: string; presetCode: QuickChatCode }> {
+  return mpRequest<{ ok: true; messageId: string; presetCode: QuickChatCode }>(
+    `/rooms/${encodeURIComponent(roomRef)}/quickchat`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
+      body: JSON.stringify({ presetCode }),
+    },
+    options,
+  )
+}
+
+export async function voteKickMpPlayer(
+  roomRef: string,
+  playerToken: string,
+  targetPlayerId: string,
+  options?: MpApiOptions,
+): Promise<{ ok: true; targetPlayerId: string; votes: number; needed: number; passed: boolean }> {
+  const result = await mpRequest<{ ok: true; targetPlayerId: string; votes: number; needed: number; passed: boolean }>(
+    `/rooms/${encodeURIComponent(roomRef)}/votekick`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
+      body: JSON.stringify({ targetPlayerId }),
+    },
+    options,
+  )
+  if (!validVoteCounts(result) || result.targetPlayerId !== targetPlayerId || result.ok !== true) {
+    throw new MultiplayerApiError(502, 'INVALID_RESPONSE', 'Phản hồi bỏ phiếu không hợp lệ.')
+  }
+  return result
+}

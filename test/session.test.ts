@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createGameSession, speeds } from '../src/entities/game-session/model/session.ts'
+import type { MpRoomStateResponse } from '../src/entities/game-session/api/multiplayerApi.ts'
 
 function memoryStorage(): Storage {
   const map = new Map<string, string>()
@@ -13,6 +14,29 @@ function memoryStorage(): Storage {
     setItem(key: string, value: string) { map.set(key, value) },
   }
 }
+
+test('MP-10 resumes the surviving player at the saved month, including after reload', () => {
+  const storage = memoryStorage()
+  const session = createGameSession(storage)
+  session.getState().start('Old', undefined, 'old')
+  const original = session.getState().run!.player
+  const solo = {
+    currentMonth: 4, currentStance: 'LAY_LOW', rngState: { seed: 123, counter: 5 },
+    player: { ...original, id: 'a', served: 4, consequenceTags: [], sentenceRemaining: 10 },
+    eventLog: [], pendingEffects: [],
+  }
+  const state = { soloState: solo, room: { id: 'room', status: 'finished', initialStats: original.stats,
+    sentenceTotal: original.sentenceTotal, familySupport: 1 }, myPrivate: { id: 'a' } } as unknown as MpRoomStateResponse
+  session.getState().continueFromRoom(state)
+  const resumed = createGameSession(storage)
+  assert.equal(resumed.getState().month, 4)
+  assert.deepEqual(resumed.getState().run!.player.rngState, solo.rngState)
+  assert.equal(resumed.getState().run!.player.sentenceRemaining, 10)
+  resumed.getState().play()
+  resumed.getState().advanceMonth()
+  resumed.getState().continueFromRoom(state)
+  assert.equal(resumed.getState().month, 5)
+})
 
 test('ready and paused sessions ignore ticks, resuming preserves the month', () => {
   const session = createGameSession()

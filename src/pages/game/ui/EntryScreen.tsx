@@ -10,12 +10,13 @@ import { WorldMap } from './WorldMap'
 
 interface Props {
   onEnter: () => void
+  onMultiplayer: () => void
   onTheme: () => void
   onFont: () => void
   largeFont: boolean
 }
 
-export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
+export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont }: Props) {
   const run = useStore(gameSession, s => s.run)
   const history = useStore(gameSession, s => s.history)
   const [rouletteRun, setRouletteRun] = useState<{
@@ -24,7 +25,6 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
     crimeId: string
     sentenceTotal: number
   } | null>(null)
-  const [showMpModal, setShowMpModal] = useState(false)
   const [showInstructions, setShowInstructions] = useState(false)
   const [viewingRun, setViewingRun] = useState<Run | null>(null)
 
@@ -169,40 +169,16 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
         )}
         <button
           type="button"
-          className="mp-placeholder"
-          aria-disabled="true"
-          title="Chế độ nhiều người đang phát triển. Dự kiến ra mắt sau khi hoàn tất playtest Alpha."
-          onClick={() => setShowMpModal(true)}
+          title="Cùng 2 người bạn khác chơi cùng phòng. Cùng quốc gia, cùng tội danh, cùng mức án."
+          onClick={onMultiplayer}
         >
-          Chơi nhiều người · Sắp ra mắt
+          Chơi nhiều người
         </button>
       </div>
       {viewingRun && (
         <div className="modal-backdrop" role="presentation" onClick={() => setViewingRun(null)}>
           <div className="history-modal-wrap" role="dialog" aria-modal="true" aria-label="Kết quả cuộc đời đã trải qua" onClick={e => e.stopPropagation()}>
             <SummaryCard runOverride={viewingRun} onClose={() => setViewingRun(null)} />
-          </div>
-        </div>
-      )}
-      {showMpModal && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setShowMpModal(false)}>
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="mp-modal-title" onClick={e => e.stopPropagation()}>
-            <div className="modal-head">
-              <span className="modal-tag">MULTIPLAYER A2 · SẮP RA MẮT</span>
-              <h2 id="mp-modal-title">Chơi nhiều người (3 người / phòng)</h2>
-            </div>
-            <p>
-              3 người chơi thật cùng vào 1 phòng, cùng quốc gia, cùng tội danh và cùng mức án tham chiếu.
-            </p>
-            <p>
-              Mỗi người tự chọn chế độ sinh hoạt và xử lý biến cố riêng theo từng tháng để đối chiếu kết cục sau khi ra tù.
-            </p>
-            <p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>
-              Tính năng đang được phát triển và dự kiến mở sau khi hoàn tất đợt playtest Alpha.
-            </p>
-            <div className="modal-actions">
-              <button type="button" className="primary" onClick={() => setShowMpModal(false)}>Đã hiểu</button>
-            </div>
           </div>
         </div>
       )}

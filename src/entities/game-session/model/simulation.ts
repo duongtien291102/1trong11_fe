@@ -47,7 +47,7 @@ function resolveNpcPolicyLocal(countryId: CountryId) {
   return merged as typeof base
 }
 
-function npcStep(a: Actor, month: number, first: boolean) {
+export function npcStep(a: Actor, month: number, first: boolean) {
   if (a.status !== 'IN_PRISON' && a.status !== 'RELEASED') return
   if (a.status === 'RELEASED' && a.postMonth >= 36) return
   const rules = resolveNpcPolicyLocal(a.countryId)
