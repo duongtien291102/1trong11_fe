@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from 'zustand'
-import { baseMonthMs, countries, gameSession, speeds, type CountryId } from '../../../entities/game-session'
+import { baseMonthMs, gameSession, speeds, type CountryId } from '../../../entities/game-session'
 import { SpeedPicker } from '../../../features/session-playback'
 import { SpawnRoulette } from './SpawnRoulette'
 import { WorldMap } from './WorldMap'
@@ -14,8 +14,6 @@ interface Props {
 
 export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
   const run = useStore(gameSession, s => s.run)
-  const meta = useStore(gameSession, s => s.meta)
-  const [selectedCountry, setSelectedCountry] = useState<CountryId | 'RANDOM'>('RANDOM')
   const [rouletteRun, setRouletteRun] = useState<{
     playerName: string
     countryId: CountryId
@@ -23,15 +21,11 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
     sentenceTotal: number
   } | null>(null)
 
-  const unlocked = meta.hasCompletedRun
-
   function handleStart() {
     if (!run) {
-      const isRandom = !unlocked || selectedCountry === 'RANDOM'
-      const requested = !isRandom ? selectedCountry : undefined
-      gameSession.getState().start(undefined, requested)
+      gameSession.getState().start()
       const created = gameSession.getState().run
-      if (isRandom && created) {
+      if (created) {
         setRouletteRun({
           playerName: created.player.name,
           countryId: created.player.countryId,
@@ -69,42 +63,11 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
           </div>
           <section className="setup" id="setup" aria-labelledby="setup-title">
             <h2 id="setup-title">Thiết lập nhập trại</h2>
-            {!run && (
-              <div className="setup-fields">
-                <fieldset className="country-picker">
-                  <legend>Quốc gia nhập trại {unlocked ? '(Đã mở khóa chọn quốc gia)' : '(Mở khóa sau khi hoàn thành 1 lượt)'}</legend>
-                  <label>
-                    <input
-                      type="radio"
-                      name="country-spawn"
-                      checked={selectedCountry === 'RANDOM'}
-                      onChange={() => setSelectedCountry('RANDOM')}
-                    />
-                    <span>Ngẫu nhiên (Mặc định)</span>
-                  </label>
-                  {countries.map(c => {
-                    const cid = c.id as CountryId
-                    return (
-                      <label key={cid} className={!unlocked ? 'locked' : ''}>
-                        <input
-                          type="radio"
-                          name="country-spawn"
-                          disabled={!unlocked}
-                          checked={selectedCountry === cid}
-                          onChange={() => setSelectedCountry(cid)}
-                        />
-                        <span>{c.name}</span>
-                      </label>
-                    )
-                  })}
-                </fieldset>
-              </div>
-            )}
             <div className="speed-row">
               <span className="speed-label">Tốc độ khởi đầu</span>
               <SpeedPicker />
             </div>
-            <p>Tên nhân vật được chọn ngẫu nhiên theo quốc gia nhập trại. Bạn có thể đổi tốc độ hoặc tạm dừng ngay trong ván.</p>
+            <p>Quốc gia và tên nhân vật được chọn ngẫu nhiên khi nhập trại. Bạn có thể đổi tốc độ hoặc tạm dừng ngay trong ván.</p>
           </section>
         </section>
         <aside className="entry-side">
