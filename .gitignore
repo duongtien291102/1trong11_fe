@@ -3,3 +3,5 @@ dist/
 *.tsbuildinfo
 .env
 .playwright-mcp/
+*.md
+package-lock.json

@@ -199,3 +199,67 @@ test('microEventLog stays uncapped locally during play and clears when run ends'
   assert.equal(session.getState().run?.ending, 'DECEASED')
   assert.equal(session.getState().run?.microEventLog.length, 0)
 })
+
+test('while an event is pending, playback stays blocked but stance changes still apply', () => {
+  const session = createGameSession()
+  session.getState().start('Minh', undefined, 'seed-defer-event')
+  session.getState().play()
+  for (let i = 0; i < 24 && !session.getState().run?.pending; i++) {
+    if (session.getState().status === 'paused') session.getState().play()
+    session.getState().advanceMonth()
+  }
+  const pending = session.getState().run?.pending
+  const pausedMonth = session.getState().month
+  assert.ok(pending)
+  assert.equal(session.getState().status, 'paused')
+
+  // Attempting to play or advance while pending is blocked
+  session.getState().play()
+  assert.equal(session.getState().status, 'paused')
+  session.getState().advanceMonth()
+  assert.equal(session.getState().month, pausedMonth)
+
+  // Stance change in MonthlyFocusCard still works while pending
+  session.getState().setStance('TRAIN_STUDY')
+  assert.equal(session.getState().run?.currentStance, 'TRAIN_STUDY')
+  assert.equal(session.getState().status, 'paused')
+
+  // Resolving the event resumes and preserves the chosen stance
+  session.getState().choose(pending!, 0, pausedMonth)
+  assert.equal(session.getState().run?.pending, null)
+  assert.equal(session.getState().run?.currentStance, 'TRAIN_STUDY')
+})
+
+test('finished runs are archived into history, updated with finalReflection, and restored across reloads', () => {
+  const storage = memoryStorage()
+  const s1 = createGameSession(storage)
+  s1.getState().start('Tùng', undefined, 'seed-history-1')
+  s1.setState(s => ({
+    ...s,
+    status: 'running',
+    run: {
+      ...s.run!,
+      pending: null,
+      pauseReason: '',
+      player: { ...s.run!.player, stats: { ...s.run!.player.stats, health: 1 } },
+    },
+  }))
+  s1.getState().setStance('HARD_LABOR')
+  s1.getState().advanceMonth()
+  assert.equal(s1.getState().run?.ending, 'DECEASED')
+  assert.equal(s1.getState().history.length, 1)
+  assert.equal(s1.getState().history[0]?.seed, 'seed-history-1')
+
+  s1.getState().setFinalReflection('Bài học đắt giá.')
+  assert.equal(s1.getState().history[0]?.finalReflection, 'Bài học đắt giá.')
+
+  // Reloading preserves history even after starting a new run
+  const s2 = createGameSession(storage)
+  assert.equal(s2.getState().history.length, 1)
+  assert.equal(s2.getState().history[0]?.finalReflection, 'Bài học đắt giá.')
+  s2.getState().nextRun()
+  s2.getState().start('Lan', undefined, 'seed-history-2')
+  assert.equal(s2.getState().run?.seed, 'seed-history-2')
+  assert.equal(s2.getState().history.length, 1)
+  assert.equal(s2.getState().history[0]?.seed, 'seed-history-1')
+})

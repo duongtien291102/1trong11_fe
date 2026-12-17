@@ -59,6 +59,22 @@ export function GamePage() {
   }, [])
 
   useEffect(() => {
+    window.history.replaceState({ screen }, '')
+    function onPopState(event: PopStateEvent) {
+      const target = (event.state as { screen?: string } | null)?.screen === 'session' ? 'session' : 'entry'
+      if (target === 'session' && !gameSession.getState().run) {
+        setScreen('entry')
+        return
+      }
+      if (target === 'entry') gameSession.getState().pause()
+      setScreen(target)
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
     if (!run && screen === 'session') setScreen('entry')
   }, [run, screen])
 
@@ -66,16 +82,22 @@ export function GamePage() {
     window.scrollTo(0, 0)
   }, [screen])
 
+  function navigateScreen(next: 'entry' | 'session') {
+    if (next !== screen) {
+      window.history.pushState({ screen: next }, '')
+      setScreen(next)
+    }
+  }
   function enter() {
-    setScreen('session')
+    navigateScreen('session')
   }
   function overview() {
     gameSession.getState().pause()
-    setScreen('entry')
+    navigateScreen('entry')
   }
   function restartToMenu() {
-    gameSession.getState().abandonRun()
-    setScreen('entry')
+    gameSession.getState().pause()
+    navigateScreen('entry')
   }
 
   return (

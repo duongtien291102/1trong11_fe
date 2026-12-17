@@ -1,21 +1,43 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { choiceActualCost, eventById, formatFunds, gameSession } from '../../../entities/game-session'
 import './event-modal.css'
 
 export function EventModal() {
   const run = useStore(gameSession, s => s.run)
+  const [deferredKey, setDeferredKey] = useState<string | null>(null)
   const firstBtn = useRef<HTMLButtonElement>(null)
 
+  const eventKey = run?.pending ? `${run.currentMonth}:${run.pending}` : null
+  const isDeferred = eventKey !== null && deferredKey === eventKey
+
   useEffect(() => {
-    if (run?.pending) {
+    if (run?.pending && !isDeferred) {
       firstBtn.current?.focus()
     }
-  }, [run?.pending])
+  }, [run?.pending, isDeferred])
 
   if (!run || !run.pending || run.ending) return null
   const event = eventById(run.pending)
   if (!event) return null
+
+  if (isDeferred) {
+    return (
+      <aside className="event-deferred-dock" role="region" aria-label="Quyết định đang chờ">
+        <div className="event-deferred-info">
+          <strong>Một quyết định đang chờ bạn</strong>
+          <span>{event.title}</span>
+        </div>
+        <button
+          type="button"
+          className="event-reopen-btn"
+          onClick={() => setDeferredKey(null)}
+        >
+          Mở lại
+        </button>
+      </aside>
+    )
+  }
 
   const p = run.player
 
@@ -29,7 +51,16 @@ export function EventModal() {
         aria-describedby="event-modal-desc"
       >
         <header className="event-head">
-          <span className="event-phase">Tháng {run.currentMonth} · {event.priority}</span>
+          <div className="event-head-top">
+            <span className="event-phase">Tháng {run.currentMonth} · {event.priority}</span>
+            <button
+              type="button"
+              className="event-defer-btn"
+              onClick={() => setDeferredKey(eventKey)}
+            >
+              Tạm gác lại <span aria-hidden="true">▾</span>
+            </button>
+          </div>
           <h2 id="event-modal-title">{event.title}</h2>
         </header>
         <p id="event-modal-desc" className="event-desc">{event.description}</p>

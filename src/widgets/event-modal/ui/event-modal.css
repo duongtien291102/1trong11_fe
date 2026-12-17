@@ -1,7 +1,23 @@
 .modal-backdrop { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 1rem; background: rgba(12, 24, 22, 0.56); backdrop-filter: blur(4px); }
 .event-modal { width: min(36rem, 100%); max-height: 90svh; overflow-y: auto; padding: 1.35rem; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28); display: grid; gap: .9rem; }
 .event-head { display: grid; gap: .35rem; }
+.event-head-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .event-phase { font: 600 .74rem var(--mono); color: var(--teal); text-transform: uppercase; letter-spacing: .04em; }
+.event-defer-btn { border-radius: 999px !important; padding: .28rem .75rem !important; font-size: .8rem !important; background: var(--rail) !important; border-color: var(--line) !important; color: var(--ink) !important; white-space: nowrap; }
+.event-defer-btn:hover { border-color: var(--teal) !important; }
+.event-deferred-dock {
+  position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 35;
+  width: min(34rem, calc(100vw - 2rem));
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .85rem 1.1rem; border-radius: 8px;
+  background: var(--card); border: 1px solid var(--line);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+}
+.event-deferred-info { display: grid; gap: .2rem; min-width: 0; }
+.event-deferred-info strong { font-size: .92rem; color: var(--ink); }
+.event-deferred-info span { font-size: .82rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.event-reopen-btn { flex-shrink: 0; padding: .5rem 1rem !important; border-radius: 6px !important; background: var(--teal) !important; color: var(--on-teal) !important; border-color: var(--teal) !important; font-weight: 650; }
+.event-reopen-btn:hover { opacity: .92; }
 .event-head h2 { margin: 0; font-size: 1.35rem; }
 .event-desc { margin: 0 !important; color: var(--ink) !important; font-size: .95rem !important; line-height: 1.6; }
 .event-choices { display: grid; gap: .55rem; margin-top: .2rem; }

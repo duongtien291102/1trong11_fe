@@ -1,8 +1,13 @@
 import { useState } from 'react'
 import { useStore } from 'zustand'
-import { country, crime, endingLabel, endings, factFor, formatFunds, gameSession, statNames, type Actor } from '../../../entities/game-session'
+import { country, crime, endingLabel, endings, factFor, formatFunds, gameSession, statNames, type Actor, type Run } from '../../../entities/game-session'
 import { endingSummaryText, exportSummaryPng } from '../model/exportCard'
 import './summary.css'
+
+interface Props {
+  runOverride?: Run
+  onClose?: () => void
+}
 
 function actorStatus(a: Actor): string {
   if (a.status === 'IN_PRISON') return 'Đang thụ án'
@@ -10,8 +15,10 @@ function actorStatus(a: Actor): string {
   return endings[a.status] ?? a.status
 }
 
-export function SummaryCard() {
-  const run = useStore(gameSession, s => s.run)
+export function SummaryCard({ runOverride, onClose }: Props = {}) {
+  const sessionRun = useStore(gameSession, s => s.run)
+  const run = runOverride ?? sessionRun
+  const readonly = Boolean(runOverride)
   const [shareNote, setShareNote] = useState('')
   const [exporting, setExporting] = useState(false)
 
@@ -78,9 +85,17 @@ export function SummaryCard() {
           </h2>
           <p className="summary-desc">{endingSummaryText(run.ending)}</p>
         </div>
-        <button type="button" className="primary" onClick={() => gameSession.getState().nextRun()}>
-          Chơi lượt mới
-        </button>
+        {readonly ? (
+          onClose && (
+            <button type="button" onClick={onClose}>
+              Đóng
+            </button>
+          )
+        ) : (
+          <button type="button" className="primary" onClick={() => gameSession.getState().nextRun()}>
+            Chơi lượt mới
+          </button>
+        )}
       </header>
 
       <div className="summary-profile">
@@ -169,36 +184,47 @@ export function SummaryCard() {
         </aside>
       )}
 
-      <section className="summary-reflection" aria-labelledby="final-reflection-heading">
-        <div className="summary-reflection-head">
-          <h3 id="final-reflection-heading">Cảm nghĩ sau ván mô phỏng</h3>
-          <span>{(run.finalReflection ?? '').length}/160</span>
-        </div>
-        <div className="summary-tags" role="group" aria-label="Gợi ý cảm nghĩ nhanh">
-          {[
-            'Chỉ một bước ngoặt khác, cả cuộc đời đã rẽ sang hướng khác.',
-            'Môi trường giam giữ quyết định rất lớn cơ hội làm lại cuộc đời.',
-            'Tự do là điều bình thường nhất nhưng cũng quý giá nhất.',
-          ].map(tag => (
-            <button
-              key={tag}
-              type="button"
-              className="summary-tag"
-              onClick={() => gameSession.getState().setFinalReflection(tag)}
-            >
-              {tag}
-            </button>
-          ))}
-        </div>
-        <textarea
-          rows={2}
-          maxLength={160}
-          value={run.finalReflection ?? ''}
-          onChange={e => gameSession.getState().setFinalReflection(e.target.value)}
-          placeholder="Viết 1 câu cảm nghĩ ngắn của bạn (tùy chọn)..."
-        />
-        <p className="summary-reflection-note">Sẽ được in trực tiếp lên ảnh Thẻ tổng kết khi tải xuống.</p>
-      </section>
+      {readonly ? (
+        run.finalReflection?.trim() && (
+          <section className="summary-reflection" aria-labelledby="final-reflection-heading">
+            <div className="summary-reflection-head">
+              <h3 id="final-reflection-heading">Cảm nghĩ sau ván mô phỏng</h3>
+            </div>
+            <p className="summary-desc">“{run.finalReflection.trim()}”</p>
+          </section>
+        )
+      ) : (
+        <section className="summary-reflection" aria-labelledby="final-reflection-heading">
+          <div className="summary-reflection-head">
+            <h3 id="final-reflection-heading">Cảm nghĩ sau ván mô phỏng</h3>
+            <span>{(run.finalReflection ?? '').length}/160</span>
+          </div>
+          <div className="summary-tags" role="group" aria-label="Gợi ý cảm nghĩ nhanh">
+            {[
+              'Chỉ một bước ngoặt khác, cả cuộc đời đã rẽ sang hướng khác.',
+              'Môi trường giam giữ quyết định rất lớn cơ hội làm lại cuộc đời.',
+              'Tự do là điều bình thường nhất nhưng cũng quý giá nhất.',
+            ].map(tag => (
+              <button
+                key={tag}
+                type="button"
+                className="summary-tag"
+                onClick={() => gameSession.getState().setFinalReflection(tag)}
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+          <textarea
+            rows={2}
+            maxLength={160}
+            value={run.finalReflection ?? ''}
+            onChange={e => gameSession.getState().setFinalReflection(e.target.value)}
+            placeholder="Viết 1 câu cảm nghĩ ngắn của bạn (tùy chọn)..."
+          />
+          <p className="summary-reflection-note">Sẽ được in trực tiếp lên ảnh Thẻ tổng kết khi tải xuống.</p>
+        </section>
+      )}
 
       <footer className="summary-actions">
         <button type="button" disabled={exporting} onClick={() => downloadPng('mobile')}>
