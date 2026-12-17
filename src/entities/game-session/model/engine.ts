@@ -128,7 +128,7 @@ export function choose(run: Run, id: string, index: number, month: number) {
   if (run.ending || month % 6 === 0) snapshot(run)
   return true
 }
-export function autoSpeed(run: Run, speed: 1 | 4 | 16) {
+export function autoSpeed(run: Run, speed: 1 | 2 | 4 | 16) {
   const p = run.player
   const upcomingReview = (p.served + 1) % 12 === 0 && p.totalReductionsCount < 2 && p.flags.solitaryMonths <= 1 &&
     (p.served + 1) / p.sentenceTotal >= country(p.countryId).gameplayTuning.minSentenceRatioForReview

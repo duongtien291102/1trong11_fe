@@ -4,9 +4,9 @@ import { advance, autoSpeed, buy, choose } from './engine.ts'
 import { defaultMeta, spawn } from './spawn.ts'
 import { loadSession, metaKey, saveKey } from './storage.ts'
 
-export const speeds = [1,4,16] as const
+export const speeds = [1, 2, 4, 16] as const
 export type Speed = (typeof speeds)[number]
-export const baseMonthMs = 800
+export const baseMonthMs = 1500
 interface GameSession {
   month:number; status:'ready'|'running'|'paused'; speed:Speed; run:Run|null; meta:Meta; error:string
   start:(name?:string,requested?:CountryId,seed?:string) => void

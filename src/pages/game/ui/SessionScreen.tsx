@@ -158,7 +158,7 @@ export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props)
           <div className="clock"><strong>{month}</strong> tháng</div>
           <div className="progress">
             <span>
-              {phaseLabels[run.phase]} · Năm {year} · {(baseMonthMs / speed / 1000).toLocaleString('vi-VN')} giây/tháng
+              {phaseLabels[run.phase]} · Năm {year} · {(baseMonthMs / speed / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} giây/tháng
             </span>
             <div><i style={{ width: `${progressRatio}%` }} /></div>
           </div>

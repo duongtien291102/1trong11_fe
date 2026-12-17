@@ -99,7 +99,7 @@ function attachArchetypeScores(rawActor: unknown): unknown {
 export function migrateSaveGame_v2_3_to_v2_4(
   rawSerializedSave: string,
   storage: Storage | undefined = typeof window !== 'undefined' ? window.localStorage : undefined
-): { success: boolean; data?: Run; speed?: 1 | 4 | 16; error?: string } {
+): { success: boolean; data?: Run; speed?: 1 | 2 | 4 | 16; error?: string } {
   try {
     if (!rawSerializedSave) return { success: false, error: 'Empty save payload' }
     const outer = JSON.parse(rawSerializedSave)
@@ -110,7 +110,7 @@ export function migrateSaveGame_v2_3_to_v2_4(
     }
 
     const rawVersion = payload.version
-    const speed = payload.speed === 4 || payload.speed === 16 ? (payload.speed as 4 | 16) : (1 as const)
+    const speed = payload.speed === 2 || payload.speed === 4 || payload.speed === 16 ? (payload.speed as 2 | 4 | 16) : (1 as const)
 
     if (rawVersion === '2.4-draft') {
       const run = runSchema.parse(payload)
@@ -154,7 +154,7 @@ export function migrateSaveGame_v2_3_to_v2_4(
 export function migrateSaveGame(
   rawSerializedSave: string,
   storage: Storage | undefined = typeof window !== 'undefined' ? window.localStorage : undefined
-): { success: boolean; data?: Run; speed?: 1 | 4 | 16; error?: string } {
+): { success: boolean; data?: Run; speed?: 1 | 2 | 4 | 16; error?: string } {
   return migrateSaveGame_v2_3_to_v2_4(rawSerializedSave, storage)
 }
 
