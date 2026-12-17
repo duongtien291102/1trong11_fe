@@ -17,13 +17,16 @@ interface GameSession {
 export function createGameSession(storage?: Storage) {
   const initial = loadSession(storage)
   const store = createStore<GameSession>((set,get) => {
-    function update(action: (r:Run) => void | boolean, mode?: 'pause' | 'tick') {
+    function update(action: (r:Run) => void | boolean, mode?: 'pause' | 'tick' | 'resume') {
       const state = get()
       if (!state.run) return
       const run = structuredClone(state.run)
       if (action(run) === false) return
-      const stopped = mode === 'pause' || (mode === 'tick' && Boolean(run.pauseReason || run.pending || run.ending))
-      set({run,month:run.currentMonth,meta:run.meta,speed:autoSpeed(run,state.speed),status:stopped ? 'paused' : state.status})
+      const hasStop = Boolean(run.pauseReason || run.pending || run.ending)
+      const nextStatus = mode === 'pause' ? 'paused'
+        : mode === 'resume' ? (hasStop ? 'paused' : 'running')
+        : (mode === 'tick' && hasStop) ? 'paused' : state.status
+      set({run,month:run.currentMonth,meta:run.meta,speed:autoSpeed(run,state.speed),status:nextStatus})
     }
     return {run:initial.run,month:initial.run?.currentMonth ?? 0,meta:initial.meta,status:initial.run ? 'paused' : 'ready',speed:initial.speed,error:initial.error,
       start(name,requested,seed) {
@@ -48,7 +51,7 @@ export function createGameSession(storage?: Storage) {
         r.currentStance = stance
       }) },
       buy(action) { update(r => buy(r,action),'tick') },
-      choose(id,index,month) { update(r => choose(r,id,index,month),'pause') },
+      choose(id,index,month) { update(r => choose(r,id,index,month),'resume') },
       setFacts(enabled) { update(r => { r.settings.showRealWorldFacts = enabled }) },
       note(text) { update(r => {
         if (r.ending || !text.trim()) return false

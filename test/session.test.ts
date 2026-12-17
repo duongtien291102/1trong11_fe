@@ -114,3 +114,19 @@ test('stance, canteen buy, facts toggle, note, and nextRun guard', () => {
   session.getState().nextRun()
   assert.ok(session.getState().run)
 })
+
+test('choosing a normal event option automatically resumes playback', () => {
+  const session = createGameSession()
+  session.getState().start('Hải', undefined, 'seed-auto-resume')
+  session.getState().play()
+  for (let i = 0; i < 12 && !session.getState().run?.pending; i++) {
+    session.getState().advanceMonth()
+  }
+  const pending = session.getState().run?.pending
+  assert.ok(pending)
+  assert.equal(session.getState().status, 'paused')
+
+  session.getState().choose(pending!, 0, session.getState().month)
+  assert.equal(session.getState().run?.pending, null)
+  assert.equal(session.getState().status, 'running')
+})

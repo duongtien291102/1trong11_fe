@@ -122,7 +122,7 @@ export function choose(run: Run, id: string, index: number, month: number) {
   const entry: Entry = {month,title:event.title,text,eventId:id}
   run.eventLog.push(entry)
   run.pending = null
-  run.pauseReason = stopReason(p,before) || 'Đã ghi nhận lựa chọn.'
+  run.pauseReason = stopReason(p,before)
   if (prison && p.status === 'RELEASED') release(run)
   complete(run)
   if (run.ending || month % 6 === 0) snapshot(run)
