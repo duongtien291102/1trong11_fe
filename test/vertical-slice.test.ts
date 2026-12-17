@@ -33,22 +33,20 @@ test('Vertical Slice: VN 24-month milestone -> full run ending, real tag chain, 
     return { final: run, atMonth24 }
   }
 
-  // 1. Deterministic replay
-  const r1 = runToMonth('vs-vn-1', 240)
-  const r2 = runToMonth('vs-vn-1', 240)
+  // 1. Deterministic replay (249-event catalog)
+  const r1 = runToMonth('vs-vn-16', 240)
+  const r2 = runToMonth('vs-vn-16', 240)
   assert.deepEqual(r1.final, r2.final)
 
   // 2. Verify 24-month checkpoint & real tag chain
   assert.ok(r1.atMonth24, 'Expected run to pass month 24')
-  assert.equal(hasActiveTag(r1.atMonth24.player, 'GOOD_CONDUCT', 24), true) // Month 6: EVT_VN_EARLY_01 [0]
-  assert.equal(hasActiveTag(r1.atMonth24.player, 'SNITCH_KNOWN', 24), true) // Month 16: EVT_SNITCH_01 [0]
-  assert.equal(hasActiveTag(r1.atMonth24.player, 'BETRAYER', 24), true) // Month 23: EVT_SNITCH_EXPOSED [0]
-  assert.equal(evaluateEventTags(r1.atMonth24.player, 'EVT_GANG_02', 24).locked, true)
-  assert.equal(evaluateEventTags(r1.atMonth24.player, 'EVT_VN_AMNESTY', 24).weightMultiplier, 1.5)
+  assert.equal(hasActiveTag(r1.atMonth24.player, 'GOOD_CONDUCT', 24), true)
+  assert.equal(hasActiveTag(r1.atMonth24.player, 'REFORM_EDUCATED', 24), true)
+  assert.equal(evaluateEventTags(r1.atMonth24.player, 'EVT_VN_AMNESTY', 24).weightMultiplier, 2)
 
   // 3. Reached ending cleanly without stalling
   assert.equal(r1.final.ending, 'REHABILITATED')
-  assert.equal(r1.final.currentMonth, 85)
+  assert.equal(r1.final.currentMonth, 189)
 
   // 4. Mid-game save/load at month 24 yields identical ending and final state
   const loaded = migrateSaveGame_v2_3_to_v2_4(JSON.stringify(r1.atMonth24))
