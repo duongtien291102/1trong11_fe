@@ -43,7 +43,7 @@ export function MonthlyFocusCard() {
   const p = run.player
   const inPrison = p.status === 'IN_PRISON'
   const solitary = p.flags.solitaryMonths > 0
-  const locked = !inPrison || solitary || Boolean(run.pending) || Boolean(run.ending)
+  const locked = !inPrison || solitary || Boolean(run.ending)
   const spentThisMonth = p.spentMonth === run.currentMonth
   const homeName = country(p.countryId).name
 

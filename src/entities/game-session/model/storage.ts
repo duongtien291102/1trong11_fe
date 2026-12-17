@@ -7,6 +7,7 @@ import type { Actor, Meta, Run } from './types.ts'
 
 export const saveKey = 'prison_sim_save_v2_4'
 export const metaKey = 'prison_sim_meta_v2_3'
+export const historyKey = 'prison_sim_history_v1'
 const integer = z.number().int().nonnegative()
 const id = z.enum(['US','VN','SV','NO'])
 const bounded = z.number().min(0).max(100)
@@ -246,4 +247,27 @@ export function loadSession(storage?: Storage) {
   } catch {
     return {run:null,speed:1 as const,meta,error:'Không thể đọc save. Bản gốc được giữ lại; ván mới sẽ chỉ chạy trong bộ nhớ.'}
   }
+}
+
+export function loadHistory(storage?: Storage): Run[] {
+  try {
+    const raw = storage?.getItem(historyKey)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    const valid: Run[] = []
+    for (const item of parsed) {
+      const res = runSchema.safeParse(item)
+      if (res.success && res.data.ending) valid.push(res.data)
+    }
+    return valid
+  } catch {
+    return []
+  }
+}
+
+export function saveHistory(storage: Storage | undefined, history: Run[]) {
+  if (!storage) return
+  const compact = history.slice(0, 20).map(r => ({ ...r, microEventLog: [] }))
+  storage.setItem(historyKey, JSON.stringify(compact))
 }

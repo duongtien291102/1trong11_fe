@@ -2,13 +2,13 @@ import { createStore } from 'zustand/vanilla'
 import type { CountryId, Meta, Purchase, ReflectionMilestone, Run, Stance } from './types.ts'
 import { advance, autoSpeed, buy, choose } from './engine.ts'
 import { defaultMeta, spawn } from './spawn.ts'
-import { loadSession, metaKey, saveKey } from './storage.ts'
+import { loadHistory, loadSession, metaKey, saveHistory, saveKey } from './storage.ts'
 
 export const speeds = [1, 2, 4, 16] as const
 export type Speed = (typeof speeds)[number]
 export const baseMonthMs = 5000
 interface GameSession {
-  month:number; status:'ready'|'running'|'paused'; speed:Speed; run:Run|null; meta:Meta; error:string
+  month:number; status:'ready'|'running'|'paused'; speed:Speed; run:Run|null; history:Run[]; meta:Meta; error:string
   start:(name?:string,requested?:CountryId,seed?:string) => void
   nextRun:() => void; abandonRun:() => void; play:() => void; pause:() => void; advanceMonth:() => void; setSpeed:(s:Speed) => void
   setStance:(s:Stance) => void; buy:(action:Purchase) => void; choose:(id:string,index:number,month:number) => void
@@ -17,8 +17,16 @@ interface GameSession {
   submitReflection:(text:string) => void
   setFinalReflection:(text:string) => void
 }
+function upsertHistory(history: Run[], run: Run): Run[] {
+  if (!run.ending) return history
+  const snapshot: Run = { ...structuredClone(run), microEventLog: [] }
+  return [snapshot, ...history.filter(item => item.seed !== run.seed)].slice(0, 20)
+}
 export function createGameSession(storage?: Storage) {
   const initial = loadSession(storage)
+  const initialHistory = initial.run?.ending
+    ? upsertHistory(loadHistory(storage), initial.run)
+    : loadHistory(storage)
   const store = createStore<GameSession>((set,get) => {
     function update(action: (r:Run) => void | boolean, mode?: 'pause' | 'tick' | 'resume') {
       const state = get()
@@ -29,9 +37,10 @@ export function createGameSession(storage?: Storage) {
       const nextStatus = mode === 'pause' ? 'paused'
         : mode === 'resume' ? (hasStop ? 'paused' : 'running')
         : (mode === 'tick' && hasStop) ? 'paused' : state.status
-      set({run,month:run.currentMonth,meta:run.meta,speed:autoSpeed(run,state.speed),status:nextStatus})
+      const history = run.ending ? upsertHistory(state.history, run) : state.history
+      set({run,history,month:run.currentMonth,meta:run.meta,speed:autoSpeed(run,state.speed),status:nextStatus})
     }
-    return {run:initial.run,month:initial.run?.currentMonth ?? 0,meta:initial.meta,status:initial.run ? 'paused' : 'ready',speed:initial.speed,error:initial.error,
+    return {run:initial.run,history:initialHistory,month:initial.run?.currentMonth ?? 0,meta:initial.meta,status:initial.run ? 'paused' : 'ready',speed:initial.speed,error:initial.error,
       start(name,requested,seed) {
         if (get().run) return
         const run = spawn(seed ?? crypto.randomUUID(),get().meta,requested,name)
@@ -54,7 +63,7 @@ export function createGameSession(storage?: Storage) {
       advanceMonth() { if (get().status === 'running') update(advance,'tick') },
       setSpeed(speed) { set({speed:get().run ? autoSpeed(get().run!,speed) : speed}) },
       setStance(stance) { update(r => {
-        if (r.ending || r.pending || r.player.status !== 'IN_PRISON' || r.player.flags.solitaryMonths > 0) return false
+        if (r.ending || r.player.status !== 'IN_PRISON' || r.player.flags.solitaryMonths > 0) return false
         r.currentStance = stance
       }) },
       buy(action) { update(r => buy(r,action),'tick') },
@@ -88,9 +97,10 @@ export function createGameSession(storage?: Storage) {
     }
   })
   if (storage && !initial.error) store.subscribe((state,previous) => {
-    if (state.run === previous.run && state.speed === previous.speed) return
+    if (state.run === previous.run && state.speed === previous.speed && state.history === previous.history) return
     try {
       if (state.run) storage.setItem(saveKey,JSON.stringify({...state.run,speed:state.speed}))
+      if (state.history !== previous.history) saveHistory(storage, state.history)
       storage.setItem(metaKey,JSON.stringify(state.meta ?? defaultMeta()))
       if (!state.run && previous.run?.ending) {
         // A finished run remains recoverable until the next intake replaces it.
