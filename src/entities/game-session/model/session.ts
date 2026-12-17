@@ -10,7 +10,7 @@ export const baseMonthMs = 5000
 interface GameSession {
   month:number; status:'ready'|'running'|'paused'; speed:Speed; run:Run|null; meta:Meta; error:string
   start:(name?:string,requested?:CountryId,seed?:string) => void
-  nextRun:() => void; play:() => void; pause:() => void; advanceMonth:() => void; setSpeed:(s:Speed) => void
+  nextRun:() => void; abandonRun:() => void; play:() => void; pause:() => void; advanceMonth:() => void; setSpeed:(s:Speed) => void
   setStance:(s:Stance) => void; buy:(action:Purchase) => void; choose:(id:string,index:number,month:number) => void
   setFacts:(enabled:boolean) => void; note:(text:string) => void
   openReflection:(milestone:ReflectionMilestone) => void
@@ -40,6 +40,10 @@ export function createGameSession(storage?: Storage) {
       nextRun() {
         if (!get().run?.ending) return
         set({run:null,month:0,status:'ready',speed:1})
+      },
+      abandonRun() {
+        if (!get().run) return
+        set({run:null,month:0,status:'ready',speed:1,error:''})
       },
       play() {
         const run = get().run

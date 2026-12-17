@@ -73,6 +73,10 @@ export function GamePage() {
     gameSession.getState().pause()
     setScreen('entry')
   }
+  function restartToMenu() {
+    gameSession.getState().abandonRun()
+    setScreen('entry')
+  }
 
   return (
     <div className="game-shell" data-theme={dark ? 'dark' : 'light'} data-font={largeFont ? 'large' : 'normal'}>
@@ -85,7 +89,7 @@ export function GamePage() {
       {screen === 'entry' || !run ? (
         <EntryScreen onEnter={enter} onTheme={toggleTheme} onFont={toggleFont} largeFont={largeFont} />
       ) : (
-        <SessionScreen onOverview={overview} onTheme={toggleTheme} onFont={toggleFont} largeFont={largeFont} />
+        <SessionScreen onOverview={overview} onRestart={restartToMenu} onTheme={toggleTheme} onFont={toggleFont} largeFont={largeFont} />
       )}
     </div>
   )
