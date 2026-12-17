@@ -33,6 +33,36 @@ function memoryStorage(): Storage {
   }
 }
 
+test('each elapsed month records actual changes once, including quiet months after release', () => {
+  const run = spawn('monthly-journal', defaultMeta())
+  run.currentStance = 'HARD_LABOR'
+  advance(run)
+  const first = run.eventLog.at(-1)!
+  assert.equal(first.month, 1)
+  assert.equal(first.title, 'Một tháng lao động')
+  assert.ok(first.text.includes('Án còn ' + run.player.sentenceRemaining + ' tháng.'))
+  assert.ok(first.text.includes('Tiền lưu ký'))
+
+  run.pending = 'EVT_POST_00'
+  const count = run.eventLog.length
+  advance(run)
+  assert.equal(run.eventLog.length, count)
+  assert.equal(run.currentMonth, 1)
+
+  run.pending = null
+  run.player.status = 'RELEASED'
+  run.player.sentenceRemaining = 0
+  run.player.postMonth = 12
+  run.player.stats.funds = -10
+  advance(run)
+  const outside = run.eventLog.at(-1)!
+  assert.equal(outside.month, 2)
+  assert.equal(outside.title, 'Tháng 13 sau mãn hạn')
+  assert.ok(outside.text.includes('13/36'))
+  assert.ok(outside.text.includes('âm 1 tháng'))
+  assert.ok(outside.text.includes('Cả năm chỉ số giữ nguyên'))
+})
+
 test('canonical v2.4-draft catalog integrity', () => {
   assert.equal(countries.length, 4)
   assert.equal(crimes.length, 30)

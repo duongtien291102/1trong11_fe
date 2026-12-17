@@ -2,6 +2,7 @@ import { country, eventById, ids, micros, policy, purchases } from './catalog.ts
 import { choiceActualCost, resolveChoice, selectEvent } from './events.ts'
 import { factFor } from './facts.ts'
 import { random } from './random.ts'
+import { monthlyEntry } from './monthlyJournal.ts'
 import { assess, changeStats, outsideMonth, phaseOf, prisonMonth, purchase } from './rules.ts'
 import type { Actor, CountryId, Entry, FactGroup, Run, Stance } from './types.ts'
 
@@ -76,6 +77,8 @@ export function advance(run: Run) {
   const p = run.player
   const before = watch(p)
   const prison = p.status === 'IN_PRISON'
+  const previousStats = { ...p.stats }
+  const inSolitary = p.flags.solitaryMonths > 0
   const month = run.currentMonth
   const log = (text: string) => run.eventLog.push({month,title:'Tiến trình',text})
   if (prison) prisonMonth(p,run.currentStance,run.meta.isFirstRun,log)
@@ -107,6 +110,7 @@ export function advance(run: Run) {
     }
   }
   complete(run)
+  run.eventLog.push(monthlyEntry(run, previousStats, prison, inSolitary))
   if (month % 6 === 0 || run.ending) snapshot(run)
 }
 export function choose(run: Run, id: string, index: number, month: number) {

@@ -24,6 +24,7 @@ export function SummaryCard() {
   const factGroup = run.ending === 'REHABILITATED' || run.ending === 'RECIDIVIST' ? 'REINTEGRATION' : 'POPULATION'
   const fact = factFor(p.countryId, factGroup)
   const showFacts = run.settings.showRealWorldFacts
+  const monthlyEntries = run.eventLog.filter(entry => entry.kind === 'month')
 
   async function downloadPng(format: 'mobile' | 'desktop') {
     if (!run) return
@@ -118,6 +119,19 @@ export function SummaryCard() {
         </div>
       </section>
 
+      {monthlyEntries.length > 0 && (
+        <details>
+          <summary>Đọc lại nhật ký từng tháng</summary>
+          <ol className="journal journal-scroll">
+            {monthlyEntries.map(entry => (
+              <li key={entry.month}>
+                <small>Tháng {entry.month}</small>
+                <div><strong>{entry.title}</strong><span>{entry.text}</span></div>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       {p.majorEvents.length > 0 && (
         <section aria-label="Timeline sự kiện lớn">
           <h3>Timeline sự kiện lớn</h3>

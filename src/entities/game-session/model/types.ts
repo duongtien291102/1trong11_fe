@@ -8,7 +8,7 @@ export type Archetype = 'DISCIPLINED' | 'PRAGMATIC_SURVIVOR' | 'DEFIANT' | 'CALC
 export type ArchetypeScores = Record<Archetype, number>
 export interface Stats { health: number; sanity: number; rehab: number; respect: number; funds: number }
 export interface Flags { gangTier: number; familySupport: number; strikes: number; solitaryMonths: number; isSnitch: boolean; isWrongful: boolean }
-export interface Entry { month: number; title: string; text: string; kind?: 'fact' | 'note'; eventId?: string }
+export interface Entry { month: number; title: string; text: string; kind?: 'fact' | 'note' | 'month'; eventId?: string }
 export interface Actor {
   id: string; name: string; countryId: CountryId; crimeId: string; stats: Stats; flags: Flags
   status: 'IN_PRISON' | 'RELEASED' | Ending
