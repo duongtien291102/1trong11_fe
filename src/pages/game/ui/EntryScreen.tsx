@@ -111,12 +111,12 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
           <WorldMap />
           <section className="card rhythm">
             <h2>Thời gian trong ván trôi thế nào?</h2>
-            <p>Số tháng mô phỏng trong 15 giây thực ở từng tốc độ.</p>
+            <p>Số tháng mô phỏng trong 1 phút thực ở từng tốc độ.</p>
             {speeds.map(speed => (
               <div className="bar-row" key={speed}>
                 <span>{speed}×</span>
                 <i aria-hidden="true"><b style={{ width: (speed / Math.max(...speeds) * 100) + '%' }} /></i>
-                <span>{15000 / baseMonthMs * speed} tháng</span>
+                <span>{60000 / baseMonthMs * speed} tháng</span>
               </div>
             ))}
           </section>

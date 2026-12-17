@@ -6,7 +6,7 @@ import { loadSession, metaKey, saveKey } from './storage.ts'
 
 export const speeds = [1, 2, 4, 16] as const
 export type Speed = (typeof speeds)[number]
-export const baseMonthMs = 1500
+export const baseMonthMs = 5000
 interface GameSession {
   month:number; status:'ready'|'running'|'paused'; speed:Speed; run:Run|null; meta:Meta; error:string
   start:(name?:string,requested?:CountryId,seed?:string) => void
