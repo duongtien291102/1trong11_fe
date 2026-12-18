@@ -35,6 +35,8 @@ export {
   getMpRoom,
   setMpIntendedStance,
   commitMpStance,
+  chooseMpEvent,
+  buyMpItem,
   setMpSharedSpeed,
   sendMpQuickChat,
   voteKickMpPlayer,

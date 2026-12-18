@@ -80,6 +80,25 @@
 .mp-note { color: var(--teal); font-size: .86rem; margin: 0; }
 .mp-brand-btn { border: 0; background: transparent; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; align-items: baseline; gap: .25rem; line-height: 1.2; }
 .mp-brand-btn em { font-style: normal; color: var(--accent); }
+.mp-meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem .9rem; }
+.mp-meter { display: grid; gap: .28rem; }
+.mp-meter.funds { grid-column: 1 / -1; padding-top: .3rem; border-top: 1px solid var(--line); }
+.mp-meter-head { display: flex; justify-content: space-between; align-items: baseline; font-size: .84rem; color: var(--muted); }
+.mp-meter-head strong { font-family: var(--mono); color: var(--ink); font-size: .92rem; }
+.mp-meter-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.mp-meter-fill { height: 100%; border-radius: 999px; background: var(--teal); transition: width 220ms ease; }
+.mp-meter-fill.low { background: var(--accent); }
+.mp-journal { list-style: none; margin: 0; padding: 0; display: grid; gap: .65rem; max-height: 26rem; overflow-y: auto; }
+.mp-journal-item { padding: .65rem .8rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); display: grid; gap: .22rem; }
+.mp-journal-month { font: 600 .68rem var(--mono); color: var(--teal); letter-spacing: .04em; }
+.mp-journal-item strong { font-size: .92rem; color: var(--ink); }
+.mp-journal-item p { margin: 0; font-size: .85rem; color: var(--muted); line-height: 1.5; }
+.mp-event-modal { width: min(36rem, 100%); max-height: 90svh; overflow-y: auto; display: grid; gap: .8rem; padding: 1.35rem; box-shadow: 0 20px 48px rgba(0, 0, 0, .35); }
+.mp-event-modal h2 { margin: 0; font-family: var(--serif); font-size: 1.35rem; }
+.mp-event-desc { margin: 0; font-size: .92rem; line-height: 1.6; color: var(--ink); }
+.mp-event-choices { display: grid; gap: .5rem; }
+.mp-choice-btn { text-align: left; display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .7rem .85rem; }
+.mp-choice-btn:disabled { opacity: .52; cursor: not-allowed; }
 .mp-banner { padding: .75rem 1rem; border: 1px solid #f87171; border-radius: 4px; color: #fecaca; background: rgba(127, 29, 29, .28); }
 .mp-room-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; }
 .mp-share-row { display: flex; flex-wrap: wrap; gap: .5rem; }

@@ -1,4 +1,4 @@
-import type { CountryId, Stance } from '../model/types'
+import type { CountryId, Purchase, Stance } from '../model/types'
 
 export type MpRoomStatus = 'lobby' | 'playing' | 'finished'
 export type MpPlayerStatus =
@@ -74,6 +74,13 @@ export interface PrivatePlayerView extends PublicPlayerView {
   sentenceTotal?: number
   sentenceRemaining?: number
   recentLogs?: Array<{ month: number; title: string; text: string }>
+  pendingEventId?: string | null
+  spentMonth?: number
+  hasInmateContact?: boolean
+  strikes?: number
+  familySupport?: number
+  lawyerBonus?: number
+  totalReductionsCount?: number
 }
 
 export interface MpMessageView {
@@ -311,6 +318,41 @@ export function sendMpQuickChat(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
       body: JSON.stringify({ presetCode }),
+    },
+    options,
+  )
+}
+
+export function chooseMpEvent(
+  roomRef: string,
+  playerToken: string,
+  eventId: string,
+  choiceIndex: number,
+  options?: MpApiOptions,
+): Promise<{ ok: true; log: string; myPrivate: PrivatePlayerView }> {
+  return mpRequest<{ ok: true; log: string; myPrivate: PrivatePlayerView }>(
+    `/rooms/${encodeURIComponent(roomRef)}/choose`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
+      body: JSON.stringify({ eventId, choiceIndex }),
+    },
+    options,
+  )
+}
+
+export function buyMpItem(
+  roomRef: string,
+  playerToken: string,
+  action: Purchase,
+  options?: MpApiOptions,
+): Promise<{ ok: true; caught: boolean; scammed: boolean; outcomeNote: string; myPrivate: PrivatePlayerView }> {
+  return mpRequest<{ ok: true; caught: boolean; scammed: boolean; outcomeNote: string; myPrivate: PrivatePlayerView }>(
+    `/rooms/${encodeURIComponent(roomRef)}/buy`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
+      body: JSON.stringify({ action }),
     },
     options,
   )
