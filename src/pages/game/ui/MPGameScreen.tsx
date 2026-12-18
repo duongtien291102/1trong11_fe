@@ -10,6 +10,7 @@ import {
   country,
   crime,
   eventById,
+  forfeitMpRoom,
   formatFunds,
   formatPlayerStanceLabel,
   formatTurnWait,
@@ -260,7 +261,14 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
     }
   }
 
-  function handleExit() {
+  async function handleExit() {
+    if (room.status === 'playing' && me.status === 'in_prison') {
+      try {
+        await forfeitMpRoom(room.id, token)
+      } catch {
+        // still clear local session on network failure
+      }
+    }
     clearPlayerToken(room.id)
     clearCurrentMpRoomId()
     onLeave()

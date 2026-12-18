@@ -341,6 +341,21 @@ export function chooseMpEvent(
   )
 }
 
+export function forfeitMpRoom(
+  roomRef: string,
+  playerToken: string,
+  options?: MpApiOptions,
+): Promise<{ ok: true }> {
+  return mpRequest<{ ok: true }>(
+    `/rooms/${encodeURIComponent(roomRef)}/forfeit`,
+    {
+      method: 'POST',
+      headers: { 'X-Player-Token': playerToken },
+    },
+    options,
+  )
+}
+
 export function buyMpItem(
   roomRef: string,
   playerToken: string,

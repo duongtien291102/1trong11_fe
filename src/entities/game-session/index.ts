@@ -37,6 +37,7 @@ export {
   commitMpStance,
   chooseMpEvent,
   buyMpItem,
+  forfeitMpRoom,
   setMpSharedSpeed,
   sendMpQuickChat,
   voteKickMpPlayer,
