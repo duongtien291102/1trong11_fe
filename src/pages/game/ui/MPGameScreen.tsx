@@ -39,6 +39,10 @@ interface Props {
 
 const STANCES: Stance[] = ['HARD_LABOR', 'TRAIN_STUDY', 'SOCIALIZE', 'LAY_LOW']
 
+function formatMpLogText(text: string): string {
+  return text.replace(/\b(HARD_LABOR|TRAIN_STUDY|SOCIALIZE|LAY_LOW)\b/g, code => stanceNames[code as Stance] ?? code)
+}
+
 function preserveSpeed(room: MpRoomStateResponse['room'], current: MpRoomStateResponse['room']) {
   return { ...room, sharedSpeed: current.sharedSpeed, sharedSpeedUpdatedBy: current.sharedSpeedUpdatedBy,
     sharedSpeedUpdatedAt: current.sharedSpeedUpdatedAt }
@@ -46,8 +50,8 @@ function preserveSpeed(room: MpRoomStateResponse['room'], current: MpRoomStateRe
 
 export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, largeFont, onSolo }: Props) {
   const [state, setState] = useState<MpRoomStateResponse>(initialState)
-  const [selectedStance, setSelectedStance] = useState<Stance>(
-    initialState.myPrivate.committedStance ?? initialState.myPrivate.intendedStance ?? 'LAY_LOW',
+  const [selectedStance, setSelectedStance] = useState<Stance | null>(
+    initialState.myPrivate.committedStance ?? initialState.myPrivate.intendedStance ?? null,
   )
   const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState('')
@@ -102,7 +106,7 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
         setState(prev => {
           if (next.myPrivate.currentMonth > prev.myPrivate.currentMonth) {
             setNotice(`Tháng ${next.myPrivate.currentMonth} đã hoàn tất.`)
-            setSelectedStance('LAY_LOW')
+            setSelectedStance(next.myPrivate.committedStance ?? next.myPrivate.intendedStance ?? null)
           }
           if (revision === speedRevision.current) return next
           return { ...next, room: preserveSpeed(next.room, prev.room) }
@@ -145,14 +149,14 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
   }
 
   async function handleCommit() {
-    if (me.committedStance !== null || me.status !== 'in_prison' || submitting) return
+    if (!selectedStance || me.committedStance !== null || me.status !== 'in_prison' || submitting) return
     setSubmitting(true)
     setError('')
     try {
       const res = await commitMpStance(room.id, token, selectedStance)
       if (res.resolved && res.myPrivate) {
         setNotice(`Tháng ${res.myPrivate.currentMonth} đã hoàn tất.`)
-        setSelectedStance('LAY_LOW')
+        setSelectedStance(null)
       }
       const refreshed = await getMpRoom(room.id, token)
       setState(prev => ({ ...refreshed, room: preserveSpeed(refreshed.room, prev.room) }))
@@ -221,7 +225,7 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
       <header className="transport">
         <div className="transport-head">
           <h1>
-            <button type="button" className="brand-home-btn" onClick={handleExit} title="Rời phòng về menu chính">
+            <button type="button" className="mp-brand-btn" onClick={handleExit} title="Rời phòng về menu chính">
               <em>1</em> trong 11 triệu
             </button>
             {' '}· MP {room.roomCode}
@@ -279,14 +283,16 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
                   <button
                     type="button"
                     className="primary"
-                    disabled={me.committedStance !== null || submitting}
+                    disabled={!selectedStance || me.committedStance !== null || submitting}
                     onClick={() => void handleCommit()}
                   >
                     {me.committedStance !== null
                       ? `Đã chốt (${stanceNames[me.committedStance]}) · Đang chờ...`
                       : submitting
                         ? 'Đang chốt...'
-                        : 'Chốt tháng'}
+                        : selectedStance
+                          ? `Chốt tháng (${stanceNames[selectedStance]})`
+                          : 'Chọn chế độ để chốt'}
                   </button>
                 </div>
               </>
@@ -297,11 +303,18 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
             <div className="card">
               <h2>Nhật ký gần đây</h2>
               <ul className="mp-slots">
-                {[...me.recentLogs].reverse().map((entry, idx) => (
-                  <li key={`${entry.month}-${idx}`} className="mp-slot">
-                    <span><strong>Tháng {entry.month}:</strong> {entry.title} — {entry.text}</span>
-                  </li>
-                ))}
+                {[...me.recentLogs].reverse().map((entry, idx) => {
+                  const cleanText = formatMpLogText(entry.text)
+                  const redundantTitle = entry.title.trim() === `Tháng ${entry.month}`
+                  return (
+                    <li key={`${entry.month}-${idx}`} className="mp-slot">
+                      <span>
+                        <strong>Tháng {entry.month}:</strong>{' '}
+                        {redundantTitle ? cleanText : `${entry.title} — ${cleanText}`}
+                      </span>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           )}

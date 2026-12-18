@@ -77,7 +77,9 @@
 .mp-form label { display: grid; gap: .3rem; font-size: .9rem; }
 .mp-form input { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); font: inherit; }
 .mp-error { color: #f87171; font-size: .86rem; margin: 0; }
-.mp-note { color: var(--accent); font-size: .86rem; margin: 0; }
+.mp-note { color: var(--teal); font-size: .86rem; margin: 0; }
+.mp-brand-btn { border: 0; background: transparent; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; align-items: baseline; gap: .25rem; line-height: 1.2; }
+.mp-brand-btn em { font-style: normal; color: var(--accent); }
 .mp-banner { padding: .75rem 1rem; border: 1px solid #f87171; border-radius: 4px; color: #fecaca; background: rgba(127, 29, 29, .28); }
 .mp-room-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; }
 .mp-share-row { display: flex; flex-wrap: wrap; gap: .5rem; }

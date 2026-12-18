@@ -44,10 +44,12 @@ function VoteRow({ roomId, token, name, tally, canVote }: {
 }
 
 export function VoteKickPanel({ state, token }: { state: MpRoomStateResponse; token: string }) {
+  const activeCount = state.players.filter(p => p.status === 'in_prison').length
   return <>{state.players.map(player => {
     const tally = state.kickVotes?.find(v => v.targetPlayerId === player.id)
     if (!tally) return null
-    const canVote = state.myPrivate.status === 'in_prison' && player.status === 'in_prison'
+    const twoPlayerGuard = activeCount > 2 || player.presenceStatus === 'offline'
+    const canVote = twoPlayerGuard && state.myPrivate.status === 'in_prison' && player.status === 'in_prison'
       && player.id !== state.myPrivate.id && player.committedStance === null
     if (!canVote && tally.votes === 0) return null
     return <VoteRow key={player.id} roomId={state.room.id} token={token} name={player.name}
