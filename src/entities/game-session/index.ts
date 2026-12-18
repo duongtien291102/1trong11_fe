@@ -31,6 +31,7 @@ export {
   MultiplayerApiError,
   createMpRoom,
   joinMpRoom,
+  updateMpLobby,
   getMpRoom,
   setMpIntendedStance,
   commitMpStance,

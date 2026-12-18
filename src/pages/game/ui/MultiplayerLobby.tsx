@@ -9,6 +9,7 @@ import {
   getMpRoom,
   getPresenceDisplay,
   joinMpRoom,
+  updateMpLobby,
   recoverMpLobbySession,
   saveCurrentMpRoomId,
   savePlayerToken,
@@ -27,7 +28,7 @@ interface Props {
   largeFont: boolean
 }
 
-type LobbyPhase = 'initial' | 'in_lobby' | 'starting'
+type LobbyPhase = 'initial' | 'in_lobby'
 
 function validateName(raw: string): string | null {
   const trimmed = raw.trim()
@@ -106,7 +107,7 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
 
   // Polling 3s with recursive setTimeout while in_lobby
   useEffect(() => {
-    if (phase !== 'in_lobby' || !roomState) return
+    if (phase !== 'in_lobby' || !roomState || submitting) return
     const currentRoomId = roomState.room.id
     const currentToken = roomState.token
     const currentMyId = roomState.myId
@@ -138,7 +139,28 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
         setPollStatus(isReconnecting ? 'reconnecting' : 'ok')
       },
     })
-  }, [phase, roomState?.room.id, roomState?.token, roomState?.myId, onBack])
+  }, [phase, roomState?.room.id, roomState?.token, roomState?.myId, onBack, submitting])
+
+  async function lobbyAction(action: 'start' | 'leave' | 'kick', target?: string) {
+    if (!roomState || submitting) return
+    const { room, token } = roomState
+    setSubmitting(true)
+    setGlobalError('')
+    try {
+      await updateMpLobby(room.id, token, action, target)
+      if (action === 'leave') {
+        clearSession(room.id)
+        return
+      }
+      const next = await getMpRoom(room.id, token)
+      if (next.room.status !== 'lobby') onEnterGame(next, token)
+      else setRoomState({ room: next.room, players: next.players, token, myId: next.myPrivate.id })
+    } catch (err) {
+      setGlobalError(err instanceof MultiplayerApiError ? err.message : 'Không cập nhật được phòng. Hãy thử lại.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault()
@@ -242,7 +264,7 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
   return (
     <main className="mp-lobby">
       <nav className="entry-nav" aria-label="Điều hướng">
-        <button type="button" onClick={onBack}>← Quay lại</button>
+        {!roomState && <button type="button" onClick={onBack}>← Quay lại</button>}
         <div className="language">
           <button type="button" onClick={onFont} aria-pressed={largeFont} aria-label="Tăng cỡ chữ">A+</button>
           <button type="button" onClick={onTheme} aria-label="Đổi giao diện sáng hoặc tối">◐</button>
@@ -265,9 +287,9 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
       {!recovering && phase === 'initial' && (
         <div className="mp-grid">
           <section className="card mp-card">
-            <span className="intake-kicker">PHÒNG CHƠI 3 NGƯỜI · MULTIPLAYER A2</span>
+            <span className="intake-kicker">PHÒNG CHƠI 2–3 NGƯỜI</span>
             <h2>Tạo phòng mới</h2>
-            <p>Hệ thống tự chọn ngẫu nhiên quốc gia, tội danh và mức án chung cho cả 3 người.</p>
+            <p>Chủ phòng có thể bắt đầu với 2 người. Đủ 3 người, ván tự bắt đầu.</p>
             <form onSubmit={handleCreate} className="mp-form">
               <label>
                 <span>Tên của bạn</span>
@@ -327,7 +349,7 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
         <section className="card mp-card mp-room-card">
           <div className="mp-room-head">
             <div>
-              <span className="intake-kicker">ĐANG CHỜ ĐỦ 3 NGƯỜI CHƠI</span>
+              <span className="intake-kicker">SẢNH CHỜ · TỰ BẮT ĐẦU KHI ĐỦ 3 NGƯỜI</span>
               <h2>Phòng: <code>{room.roomCode}</code></h2>
             </div>
             <div className="mp-share-row">
@@ -380,30 +402,28 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
                     )}
                   </div>
                   <span>{isHost ? 'Chủ phòng' : 'Thành viên'}</span>
+                  {!isMe && room.hostPlayerId === roomState.myId && (
+                    <button type="button" disabled={submitting} aria-label={`Mời ${player.name} ra khỏi phòng`}
+                      onClick={() => void lobbyAction('kick', player.id)}>Mời ra</button>
+                  )}
                 </li>
               )
             })}
           </ul>
 
           <div className="mp-actions">
-            <button type="button" onClick={() => clearSession(room.id)}>Rời phòng</button>
+            {roomState.myId === room.hostPlayerId && roomState.players.length === 2 && (
+              <button type="button" className="primary" disabled={submitting} onClick={() => void lobbyAction('start')}>
+                Bắt đầu với 2 người
+              </button>
+            )}
+            <button type="button" disabled={submitting} onClick={() => void lobbyAction('leave')}>
+              {roomState.myId === room.hostPlayerId ? 'Đóng phòng và rời' : 'Rời phòng'}
+            </button>
           </div>
         </section>
       )}
 
-      {!recovering && phase === 'starting' && room && roomState && (
-        <section className="card mp-card mp-room-card">
-          <span className="intake-kicker">ĐỦ 3 NGƯỜI CHƠI · PHÒNG {room.roomCode}</span>
-          <h2>Bắt đầu ván chơi</h2>
-          <p>
-            Đủ 3 người! Game multiplayer sẽ có trong bản cập nhật tiếp theo. Trong lúc chờ, bạn có thể quay lại và chơi đơn ({roomCountry?.name ?? room.countryId} · {room.sentenceTotal} tháng).
-          </p>
-          <div className="mp-actions">
-            <button type="button" onClick={() => clearSession(room.id)}>Rời phòng</button>
-            <button type="button" className="primary" onClick={onBack}>Về màn hình chính</button>
-          </div>
-        </section>
-      )}
     </main>
   )
 }

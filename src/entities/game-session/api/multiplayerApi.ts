@@ -239,6 +239,15 @@ export async function getMpRoom(
   return state
 }
 
+export async function updateMpLobby(roomId: string, token: string, action: 'start' | 'kick' | 'leave', targetPlayerId?: string) {
+  const result = await mpRequest<{ ok: boolean }>(`/rooms/${encodeURIComponent(roomId)}/${action}`, {
+    method: 'POST',
+    headers: { 'X-Player-Token': token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(action === 'kick' ? { targetPlayerId } : {}),
+  })
+  if (result?.ok !== true) throw new Error('Phản hồi sảnh không hợp lệ.')
+}
+
 export function setMpIntendedStance(
   roomRef: string,
   playerToken: string,

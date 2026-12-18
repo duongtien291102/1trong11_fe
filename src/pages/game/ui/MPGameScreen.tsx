@@ -309,7 +309,7 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
 
         <aside className="stack">
           <section className="card mp-card">
-            <h2>Buồng giam (3 người)</h2>
+            <h2>Buồng giam ({state.players.length} người)</h2>
             <section className="mp-room-meta" aria-label="Bảng chờ">
               <strong>Bảng chờ · Tháng {room.currentMonth + 1}</strong>
               <div role="status">
