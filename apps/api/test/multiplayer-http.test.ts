@@ -1111,3 +1111,67 @@ test('MP-6 #3 & #4: 2/2 active players (with 1 kicked) get +25% bonus; Shared Re
     await new Promise<void>(resolve => server.close(() => resolve()))
   }
 })
+
+test('MP security: rate limits POST /api/mp/rooms and mutating MP actions while allowing GET polling', async () => {
+  const store = new InMemoryMultiplayerStore()
+  const catalogStore = new FileCatalogStore(dataDir)
+  const tokenHasher = new Sha256TokenHasher()
+  const gameService = new GameApiService(catalogStore, new FileSaveStore(join(__dirname, '..', '.tmp-saves')), tokenHasher)
+  let seq = 0
+  const mpService = new MultiplayerService(store, catalogStore, tokenHasher, {
+    rng: () => 0.25,
+    now: () => new Date('2026-12-17T08:00:00.000Z'),
+    randomUuid: () => `rl-uuid-${++seq}-${randomUUID()}`,
+  })
+  const server = createApi(gameService, {
+    multiplayerService: mpService,
+    mpCreateRateLimitMax: 2,
+    mpWriteRateLimitMax: 2,
+    rateLimitWindowMs: 60_000,
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+  const baseUrl = `http://127.0.0.1:${port}`
+
+  try {
+    const r1 = await createRoom(baseUrl, 'Host 1')
+    assert.equal(r1.res.status, 201)
+    const r2 = await createRoom(baseUrl, 'Host 2')
+    assert.equal(r2.res.status, 201)
+
+    const r3 = await createRoom(baseUrl, 'Host 3')
+    assert.equal(r3.res.status, 429)
+    assert.ok(r3.res.headers.get('retry-after'))
+
+    const roomId = r1.body.data.room.id
+    const token = r1.body.data.me.playerToken
+
+    // Mutating MP requests cap at 2 and return 429 on 3rd
+    const q1 = await fetch(`${baseUrl}/api/mp/rooms/${roomId}/quickchat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
+      body: JSON.stringify({ presetCode: 'KEEP_SILENT' }),
+    })
+    assert.equal(q1.status, 201)
+    const q2 = await fetch(`${baseUrl}/api/mp/rooms/${roomId}/quickchat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
+      body: JSON.stringify({ presetCode: 'WAIT_FOR_ME' }),
+    })
+    assert.equal(q2.status, 201)
+    const q3 = await fetch(`${baseUrl}/api/mp/rooms/${roomId}/quickchat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
+      body: JSON.stringify({ presetCode: 'I_AM_AFK' }),
+    })
+    assert.equal(q3.status, 429)
+
+    // GET polling remains unblocked
+    const poll = await fetch(`${baseUrl}/api/mp/rooms/${roomId}`, {
+      headers: { 'X-Player-Token': token },
+    })
+    assert.equal(poll.status, 200)
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+})

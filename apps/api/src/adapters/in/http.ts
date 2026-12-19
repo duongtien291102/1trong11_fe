@@ -7,6 +7,8 @@ export interface ApiOptions {
   corsOrigin?: string
   rateLimitMax?: number
   rateLimitWindowMs?: number
+  mpCreateRateLimitMax?: number
+  mpWriteRateLimitMax?: number
   multiplayerService?: MultiplayerService
 }
 
@@ -89,24 +91,32 @@ export function createApi(service?: GameApiService, options: ApiOptions = {}) {
     : null
   const limitMax = options.rateLimitMax ?? 25
   const limitWindowMs = options.rateLimitWindowMs ?? 60_000
-  const buckets = new Map<string, { count: number; resetAt: number }>()
+  const mpCreateMax = options.mpCreateRateLimitMax ?? options.rateLimitMax ?? 12
+  const mpWriteMax = options.mpWriteRateLimitMax ?? 60
 
-  function checkRateLimit(ip: string): boolean {
-    const now = Date.now()
-    if (buckets.size > 1000) {
-      for (const [k, b] of buckets) {
-        if (b.resetAt <= now) buckets.delete(k)
+  function createRateLimiter(max: number) {
+    const buckets = new Map<string, { count: number; resetAt: number }>()
+    return (ip: string): boolean => {
+      const now = Date.now()
+      if (buckets.size > 1000) {
+        for (const [k, b] of buckets) {
+          if (b.resetAt <= now) buckets.delete(k)
+        }
       }
-    }
-    const entry = buckets.get(ip)
-    if (!entry || entry.resetAt <= now) {
-      buckets.set(ip, { count: 1, resetAt: now + limitWindowMs })
+      const entry = buckets.get(ip)
+      if (!entry || entry.resetAt <= now) {
+        buckets.set(ip, { count: 1, resetAt: now + limitWindowMs })
+        return true
+      }
+      if (entry.count >= max) return false
+      entry.count++
       return true
     }
-    if (entry.count >= limitMax) return false
-    entry.count++
-    return true
   }
+
+  const checkSaveRateLimit = createRateLimiter(limitMax)
+  const checkMpCreateRateLimit = createRateLimiter(mpCreateMax)
+  const checkMpWriteRateLimit = createRateLimiter(mpWriteMax)
 
   return createServer(async (request, response) => {
     const origin = request.headers.origin
@@ -168,7 +178,7 @@ export function createApi(service?: GameApiService, options: ApiOptions = {}) {
         }
 
         if (request.method === 'PUT') {
-          if (!checkRateLimit(clientIp(request))) {
+          if (!checkSaveRateLimit(clientIp(request))) {
             response.setHeader('Retry-After', String(Math.ceil(limitWindowMs / 1000)))
             sendJson(response, 429, { error: 'RATE_LIMITED' })
             return
@@ -212,10 +222,29 @@ export function createApi(service?: GameApiService, options: ApiOptions = {}) {
         const playerToken = typeof rawPlayerToken === 'string' ? rawPlayerToken : undefined
 
         if (request.method === 'POST' && pathname === '/api/mp/rooms') {
+          if (!checkMpCreateRateLimit(clientIp(request))) {
+            response.setHeader('Retry-After', String(Math.ceil(limitWindowMs / 1000)))
+            sendJson(response, 429, {
+              ok: false,
+              error: { code: 'RATE_LIMITED', message: 'Thao tác tạo phòng quá nhanh. Vui lòng thử lại sau.' },
+            })
+            return
+          }
           const body = await readJsonBody(request)
           const data = await mpService.createRoom(body.hostName)
           sendJson(response, 201, { ok: true, data })
           return
+        }
+
+        if (request.method === 'POST' || request.method === 'PATCH') {
+          if (!checkMpWriteRateLimit(clientIp(request))) {
+            response.setHeader('Retry-After', String(Math.ceil(limitWindowMs / 1000)))
+            sendJson(response, 429, {
+              ok: false,
+              error: { code: 'RATE_LIMITED', message: 'Gửi thao tác quá nhanh. Vui lòng chậm lại.' },
+            })
+            return
+          }
         }
 
         const roomMatch = /^\/api\/mp\/rooms\/([^/]+)(?:\/(join|start|leave|kick|stance|commit|speed|quickchat|votekick|dilemma|transfer|outside))?$/.exec(
