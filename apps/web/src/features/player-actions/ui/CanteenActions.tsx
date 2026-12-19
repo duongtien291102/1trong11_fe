@@ -1,13 +1,18 @@
+import { useState } from 'react'
 import { useStore } from 'zustand'
-import { formatFunds, gameSession, purchaseAllowed, purchases, type Actor, type Purchase } from '../../../entities/game-session'
+import { formatFunds, gameSession, purchaseAllowed, purchaseCategoryLabels, purchaseRiskChance, purchases, purchasesForCountry, type Actor, type Purchase, type PurchaseCategory } from '../../../entities/game-session'
 import './actions.css'
 
-const purchaseOrder: Purchase[] = ['medicine', 'letter', 'lawyer', 'discipline']
+const categories: PurchaseCategory[] = ['canteen', 'inmate', 'black_market']
 
 function disabledReason(p: Actor, action: Purchase, month: number, pending: string | null): string {
+  const item = purchases[action]
   if (pending) return 'Đang chờ xử lý biến cố'
   if (p.status !== 'IN_PRISON') return 'Chỉ dùng trong trại giam'
   if (p.spentMonth === month) return 'Đã chi tiêu 1 lần trong tháng này'
+  if (p.flags.solitaryMonths > 0 && action !== 'lawyer') return 'Đang bị biệt giam — chỉ có thể liên hệ luật sư'
+  if (item.countries && !item.countries.includes(p.countryId)) return 'Không bán tại quốc gia này'
+  if (item.excludedCountries && item.excludedCountries.includes(p.countryId)) return 'Không khả dụng tại quốc gia này'
   if (action === 'letter') {
     if (p.countryId === 'SV') return 'Bị khóa tại El Salvador'
     if (p.flags.familySupport >= 3) return 'Hậu phương đã đạt tối đa (3)'
@@ -20,40 +25,63 @@ function disabledReason(p: Actor, action: Purchase, month: number, pending: stri
     if (p.totalReductionsCount >= 2) return 'Đã đạt tối đa 2 lần giảm án'
     if (p.lawyerBonus >= 0.15) return 'Đã cộng dồn tối đa +15%'
   }
-  if (p.stats.funds < purchases[action].cost) return `Cần ${formatFunds(purchases[action].cost, p.countryId)}`
+  if (p.stats.funds < item.cost) return `Cần ${formatFunds(item.cost, p.countryId)}`
   return ''
 }
 
 export function CanteenActions() {
   const run = useStore(gameSession, s => s.run)
+  const [activeTab, setActiveTab] = useState<PurchaseCategory>('canteen')
   if (!run || run.player.status !== 'IN_PRISON') return null
   const p = run.player
   const spentThisMonth = p.spentMonth === run.currentMonth
+  const visibleCategories: PurchaseCategory[] = p.flags.hasInmateContact ? categories : ['canteen', 'black_market']
+  const effectiveTab: PurchaseCategory = visibleCategories.includes(activeTab) ? activeTab : 'canteen'
+  const availablePurchases = purchasesForCountry(p.countryId, effectiveTab)
 
   return (
     <section className="card action-panel" aria-labelledby="canteen-heading">
       <header className="panel-head">
-        <h2 id="canteen-heading">Chi tiêu chủ động (Canteen)</h2>
+        <h2 id="canteen-heading">Chi tiêu chủ động</h2>
         <span className="panel-tag">{spentThisMonth ? 'Đã dùng tháng này' : 'Tối đa 1 lần/tháng'}</span>
       </header>
-      <div className="canteen-grid">
-        {purchaseOrder.map(action => {
+      <div className="canteen-tabs" role="tablist" aria-label="Nguồn chi tiêu trong trại">
+        {visibleCategories.map(cat => (
+          <button
+            key={cat}
+            type="button"
+            role="tab"
+            aria-selected={effectiveTab === cat}
+            className={`canteen-tab${effectiveTab === cat ? ' active' : ''}`}
+            onClick={() => setActiveTab(cat)}
+          >
+            {purchaseCategoryLabels[cat]}
+          </button>
+        ))}
+      </div>
+      <div className="canteen-grid" role="tabpanel">
+        {availablePurchases.map(action => {
           const item = purchases[action]
           const allowed = !run.pending && !run.ending && purchaseAllowed(p, action, run.currentMonth)
           const reason = allowed ? '' : disabledReason(p, action, run.currentMonth, run.pending)
+          const riskPct = Math.round(purchaseRiskChance(action, p) * 100)
           return (
             <button
               key={action}
               type="button"
               className="canteen-btn"
               disabled={!allowed}
-              title={reason || item.name}
+              title={reason || item.riskNote || item.name}
               onClick={() => gameSession.getState().buy(action)}
             >
               <div className="canteen-top">
                 <strong>{item.name}</strong>
                 <span className="cost-chip">{formatFunds(-item.cost, p.countryId)}</span>
               </div>
+              {riskPct > 0 && !reason && (
+                <small className="risk-note">Rủi ro {riskPct}%{item.riskNote ? ` · ${item.riskNote}` : ''}</small>
+              )}
+              {riskPct === 0 && item.countries && !reason && <small className="reason-note">Đặc trưng quốc gia</small>}
               {reason && <small className="reason-note">{reason}</small>}
             </button>
           )

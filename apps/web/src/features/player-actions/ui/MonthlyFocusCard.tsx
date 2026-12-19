@@ -74,6 +74,7 @@ export function MonthlyFocusCard() {
               className={`stance-pill${active ? ' active' : ''}`}
               aria-pressed={active}
               disabled={locked}
+              title={p.countryId === 'SV' && stance === 'LAY_LOW' ? 'Ở El Salvador, nằm im = chết đói. Cân nhắc kỹ trước khi chọn.' : undefined}
               onClick={() => gameSession.getState().setStance(stance)}
             >
               {stanceNames[stance]}

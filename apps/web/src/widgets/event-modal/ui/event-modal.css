@@ -11,3 +11,5 @@
 .choice-btn:disabled { opacity: .52; cursor: not-allowed; background: var(--rail); }
 .choice-cost { font: 600 .8rem var(--mono); color: var(--accent); }
 .choice-warn { font: 600 .76rem var(--mono); color: var(--danger-ink, #9f1239); }
+.choice-arch-badge { font: 650 .74rem var(--mono); color: var(--teal); text-transform: uppercase; letter-spacing: .04em; }
+.choice-archetype-unlocked { border-color: var(--teal); }

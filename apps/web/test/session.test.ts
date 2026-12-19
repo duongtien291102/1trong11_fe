@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createGameSession, speeds } from '../src/entities/game-session/model/session.ts'
+import type { MpRoomStateResponse } from '../src/entities/game-session/api/multiplayerApi.ts'
 
 function memoryStorage(): Storage {
   const map = new Map<string, string>()
@@ -13,6 +14,29 @@ function memoryStorage(): Storage {
     setItem(key: string, value: string) { map.set(key, value) },
   }
 }
+
+test('MP-10 resumes the surviving player at the saved month, including after reload', () => {
+  const storage = memoryStorage()
+  const session = createGameSession(storage)
+  session.getState().start('Old', undefined, 'old')
+  const original = session.getState().run!.player
+  const solo = {
+    currentMonth: 4, currentStance: 'LAY_LOW', rngState: { seed: 123, counter: 5 },
+    player: { ...original, id: 'a', served: 4, consequenceTags: [], sentenceRemaining: 10 },
+    eventLog: [], pendingEffects: [],
+  }
+  const state = { soloState: solo, room: { id: 'room', status: 'finished', initialStats: original.stats,
+    sentenceTotal: original.sentenceTotal, familySupport: 1 }, myPrivate: { id: 'a' } } as unknown as MpRoomStateResponse
+  session.getState().continueFromRoom(state)
+  const resumed = createGameSession(storage)
+  assert.equal(resumed.getState().month, 4)
+  assert.deepEqual(resumed.getState().run!.player.rngState, solo.rngState)
+  assert.equal(resumed.getState().run!.player.sentenceRemaining, 10)
+  resumed.getState().play()
+  resumed.getState().advanceMonth()
+  resumed.getState().continueFromRoom(state)
+  assert.equal(resumed.getState().month, 5)
+})
 
 test('ready and paused sessions ignore ticks, resuming preserves the month', () => {
   const session = createGameSession()
@@ -57,8 +81,11 @@ test('each tick advances exactly one month at every playback speed', () => {
       const r = session.getState().run!
       if (r.pending) {
         session.getState().choose(r.pending, 0, r.currentMonth)
-        session.getState().play()
-      } else if (session.getState().status === 'paused') {
+      }
+      if (session.getState().run?.pendingReflection) {
+        session.getState().submitReflection('')
+      }
+      if (session.getState().status === 'paused') {
         session.getState().play()
       }
       session.getState().advanceMonth()
@@ -113,4 +140,86 @@ test('stance, canteen buy, facts toggle, note, and nextRun guard', () => {
   // nextRun should be ignored while run has no ending
   session.getState().nextRun()
   assert.ok(session.getState().run)
+})
+
+test('choosing a normal event option automatically resumes playback', () => {
+  const session = createGameSession()
+  session.getState().start('Hải', undefined, 'seed-auto-resume')
+  session.getState().play()
+  for (let i = 0; i < 12 && !session.getState().run?.pending; i++) {
+    session.getState().advanceMonth()
+  }
+  const pending = session.getState().run?.pending
+  assert.ok(pending)
+  assert.equal(session.getState().status, 'paused')
+
+  session.getState().choose(pending!, 0, session.getState().month)
+  assert.equal(session.getState().run?.pending, null)
+  assert.equal(session.getState().status, 'running')
+})
+
+test('milestone reflections log optional notes, resume on submit/skip, and finalReflection caps at 160 chars', () => {
+  const session = createGameSession()
+  session.getState().start('Khánh', undefined, 'seed-reflect-1')
+  const logsInitial = session.getState().run!.eventLog.length
+
+  session.getState().openReflection('INTAKE')
+  assert.equal(session.getState().run?.pendingReflection, 'INTAKE')
+  assert.equal(session.getState().status, 'paused')
+
+  session.getState().submitReflection('  Hơi lo lắng nhưng cố giữ bình tĩnh.  ')
+  assert.equal(session.getState().run?.pendingReflection, null)
+  assert.deepEqual(session.getState().run?.completedReflections, ['INTAKE'])
+  assert.equal(session.getState().run!.eventLog.length, logsInitial + 1)
+  assert.equal(session.getState().run!.eventLog.at(-1)?.title, 'Cảm nhận nhập trại')
+  assert.equal(session.getState().run!.eventLog.at(-1)?.text, 'Hơi lo lắng nhưng cố giữ bình tĩnh.')
+  assert.equal(session.getState().status, 'running')
+
+  // Skipping MONTH_3 does not add an empty log entry and still resumes
+  session.getState().openReflection('MONTH_3')
+  assert.equal(session.getState().status, 'paused')
+  session.getState().submitReflection('   ')
+  assert.equal(session.getState().run?.pendingReflection, null)
+  assert.deepEqual(session.getState().run?.completedReflections, ['INTAKE', 'MONTH_3'])
+  assert.equal(session.getState().run!.eventLog.length, logsInitial + 1)
+  assert.equal(session.getState().status, 'running')
+
+  // setFinalReflection only applies after ending and caps at 160 chars
+  session.getState().setFinalReflection('Ignored before ending')
+  assert.equal(session.getState().run?.finalReflection, undefined)
+  session.setState(s => ({ ...s, run: { ...s.run!, ending: 'REHABILITATED' } }))
+  session.getState().setFinalReflection('a'.repeat(200))
+  assert.equal(session.getState().run?.finalReflection?.length, 160)
+})
+
+test('microEventLog stays uncapped locally during play and clears when run ends', () => {
+  const session = createGameSession()
+  session.getState().start('Linh', undefined, 'seed-micro-cap')
+  session.setState(s => ({
+    ...s,
+    status: 'running',
+    run: {
+      ...s.run!,
+      pauseReason: '',
+      microEventLog: Array.from({ length: 130 }, (_, i) => ({ month: i, title: 'Cũ', text: `Item ${i}` })),
+    },
+  }))
+
+  session.getState().advanceMonth()
+  assert.ok(session.getState().run!.microEventLog.length >= 130)
+
+  session.setState(s => ({
+    ...s,
+    status: 'running',
+    run: {
+      ...s.run!,
+      pending: null,
+      pauseReason: '',
+      player: { ...s.run!.player, stats: { ...s.run!.player.stats, health: 1 } },
+    },
+  }))
+  session.getState().setStance('HARD_LABOR')
+  session.getState().advanceMonth()
+  assert.equal(session.getState().run?.ending, 'DECEASED')
+  assert.equal(session.getState().run?.microEventLog.length, 0)
 })

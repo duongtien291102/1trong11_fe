@@ -1,21 +1,41 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useStore } from 'zustand'
-import { baseMonthMs, countries, gameSession, speeds, type CountryId } from '../../../entities/game-session'
+import { baseMonthMs, gameSession, speeds, type CountryId } from '../../../entities/game-session'
 import { SpeedPicker } from '../../../features/session-playback'
 import { SpawnRoulette } from './SpawnRoulette'
 import { WorldMap } from './WorldMap'
 
+const ADULT_CONSENT_KEY = 'prison_sim_adult_verified_v1'
+
+function readAdultConsent(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(ADULT_CONSENT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function saveAdultConsent() {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(ADULT_CONSENT_KEY, '1')
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
+
 interface Props {
   onEnter: () => void
+  onMultiplayer: () => void
   onTheme: () => void
   onFont: () => void
   largeFont: boolean
 }
 
-export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
+export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont }: Props) {
   const run = useStore(gameSession, s => s.run)
-  const meta = useStore(gameSession, s => s.meta)
-  const [selectedCountry, setSelectedCountry] = useState<CountryId | 'RANDOM'>('RANDOM')
+  const [adultVerified, setAdultVerified] = useState<boolean>(() => readAdultConsent())
+  const [gateIntent, setGateIntent] = useState<'solo' | 'mp' | 'info' | null>(null)
+  const confirmBtnRef = useRef<HTMLButtonElement>(null)
   const [rouletteRun, setRouletteRun] = useState<{
     playerName: string
     countryId: CountryId
@@ -23,15 +43,17 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
     sentenceTotal: number
   } | null>(null)
 
-  const unlocked = meta.hasCompletedRun
+  useEffect(() => {
+    if (gateIntent) {
+      confirmBtnRef.current?.focus()
+    }
+  }, [gateIntent])
 
-  function handleStart() {
+  function proceedSolo() {
     if (!run) {
-      const isRandom = !unlocked || selectedCountry === 'RANDOM'
-      const requested = !isRandom ? selectedCountry : undefined
-      gameSession.getState().start(undefined, requested)
+      gameSession.getState().start()
       const created = gameSession.getState().run
-      if (isRandom && created) {
+      if (created) {
         setRouletteRun({
           playerName: created.player.name,
           countryId: created.player.countryId,
@@ -42,6 +64,38 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
       }
     }
     onEnter()
+  }
+
+  function handleStart() {
+    if (!adultVerified) {
+      setGateIntent('solo')
+      return
+    }
+    proceedSolo()
+  }
+
+  function handleMultiplayerClick() {
+    if (!adultVerified) {
+      setGateIntent('mp')
+      return
+    }
+    onMultiplayer()
+  }
+
+  function confirmAdultGate() {
+    saveAdultConsent()
+    setAdultVerified(true)
+    const intent = gateIntent
+    setGateIntent(null)
+    if (intent === 'solo') proceedSolo()
+    else if (intent === 'mp') onMultiplayer()
+  }
+
+  function handleGateKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      setGateIntent(null)
+    }
   }
 
   return (
@@ -57,7 +111,12 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
       </nav>
       <div className="entry-grid">
         <section className="intro" id="intro">
-          <p className="kicker">Mô phỏng cuộc sống trong trại giam · 4 quốc gia</p>
+          <p className="kicker">
+            <span className="badge-18">18+</span> Mô phỏng cuộc sống trong trại giam · 4 quốc gia ·{' '}
+            <button type="button" className="link-inline-btn" onClick={() => setGateIntent('info')}>
+              Cảnh báo nội dung
+            </button>
+          </p>
           <h1><em>1</em> trong<br />11 triệu</h1>
           <p className="lede">
             Một tháng trôi qua sau song sắt. Cũng tháng ấy, ở một nơi khác, một người có cùng xuất phát điểm với bạn sẽ sống ra sao?
@@ -69,54 +128,23 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
           </div>
           <section className="setup" id="setup" aria-labelledby="setup-title">
             <h2 id="setup-title">Thiết lập nhập trại</h2>
-            {!run && (
-              <div className="setup-fields">
-                <fieldset className="country-picker">
-                  <legend>Quốc gia nhập trại {unlocked ? '(Đã mở khóa chọn quốc gia)' : '(Mở khóa sau khi hoàn thành 1 lượt)'}</legend>
-                  <label>
-                    <input
-                      type="radio"
-                      name="country-spawn"
-                      checked={selectedCountry === 'RANDOM'}
-                      onChange={() => setSelectedCountry('RANDOM')}
-                    />
-                    <span>Ngẫu nhiên (Mặc định)</span>
-                  </label>
-                  {countries.map(c => {
-                    const cid = c.id as CountryId
-                    return (
-                      <label key={cid} className={!unlocked ? 'locked' : ''}>
-                        <input
-                          type="radio"
-                          name="country-spawn"
-                          disabled={!unlocked}
-                          checked={selectedCountry === cid}
-                          onChange={() => setSelectedCountry(cid)}
-                        />
-                        <span>{c.name}</span>
-                      </label>
-                    )
-                  })}
-                </fieldset>
-              </div>
-            )}
             <div className="speed-row">
               <span className="speed-label">Tốc độ khởi đầu</span>
               <SpeedPicker />
             </div>
-            <p>Tên nhân vật được chọn ngẫu nhiên theo quốc gia nhập trại. Bạn có thể đổi tốc độ hoặc tạm dừng ngay trong ván.</p>
+            <p>Quốc gia và tên nhân vật được chọn ngẫu nhiên khi nhập trại. Bạn có thể đổi tốc độ hoặc tạm dừng ngay trong ván.</p>
           </section>
         </section>
         <aside className="entry-side">
           <WorldMap />
           <section className="card rhythm">
             <h2>Thời gian trong ván trôi thế nào?</h2>
-            <p>Số tháng mô phỏng trong 8 giây thực ở từng tốc độ.</p>
+            <p>Số tháng mô phỏng trong 1 phút thực ở từng tốc độ.</p>
             {speeds.map(speed => (
               <div className="bar-row" key={speed}>
                 <span>{speed}×</span>
                 <i aria-hidden="true"><b style={{ width: (speed / Math.max(...speeds) * 100) + '%' }} /></i>
-                <span>{8000 / baseMonthMs * speed} tháng</span>
+                <span>{60000 / baseMonthMs * speed} tháng</span>
               </div>
             ))}
           </section>
@@ -126,7 +154,49 @@ export function EntryScreen({ onEnter, onTheme, onFont, largeFont }: Props) {
         <button type="button" className="primary" onClick={handleStart}>
           {run ? 'Tiếp tục ván' : 'Nhập trại (Bắt đầu ván)'}
         </button>
+        <button
+          type="button"
+          title="2–3 đồng phạm cùng một vụ án bị giam chung phân khu. Đối mặt hỏi cung mật và biến cố sinh tồn."
+          onClick={handleMultiplayerClick}
+        >
+          Chơi nhiều người (Đồng phạm)
+        </button>
       </div>
+      {gateIntent && (
+        <div className="modal-backdrop" role="presentation" onKeyDown={handleGateKeyDown}>
+          <section
+            className="card adult-gate-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="adult-gate-title"
+            aria-describedby="adult-gate-desc"
+          >
+            <span className="intake-kicker">NHÃN ĐỘ TUỔI 18+ · CẢNH BÁO NỘI DUNG TRƯỞNG THÀNH</span>
+            <h2 id="adult-gate-title">Trải nghiệm tâm lý tội phạm &amp; góc khuất trại giam</h2>
+            <div id="adult-gate-desc" className="adult-gate-body">
+              <p>
+                Trò chơi được gắn nhãn <strong>18+</strong>, khắc họa trực diện các áp lực sinh tồn khắc nghiệt sau song sắt và giai đoạn hậu mãn hạn:
+              </p>
+              <ul>
+                <li>Bạo lực buồng giam, thanh trừng băng nhóm, đâm lén và đòi nợ máu.</li>
+                <li>Khủng hoảng tâm thần trong biệt giam, sang chấn, tự hại và sốc chất cấm lậu.</li>
+                <li>Lạm dụng quyền lực, chèn ép thân xác, phản bội hôn nhân và bóc lột người có án tích.</li>
+              </ul>
+              <p className="adult-gate-note">
+                <strong>Ranh giới dữ liệu:</strong> Các tình tiết cốt truyện và nhân vật là kịch bản mô phỏng hư cấu; mọi số liệu thống kê thực tế được hiển thị tách biệt kèm nguồn kiểm chứng.
+              </p>
+            </div>
+            <div className="mp-actions">
+              <button ref={confirmBtnRef} type="button" className="primary" onClick={confirmAdultGate}>
+                {gateIntent === 'info' ? 'Đã hiểu (Đủ 18 tuổi)' : 'Tôi đủ 18 tuổi — Tiếp tục'}
+              </button>
+              <button type="button" onClick={() => setGateIntent(null)}>
+                Quay lại
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       {rouletteRun && (
         <SpawnRoulette
           {...rouletteRun}

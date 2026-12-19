@@ -1,12 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useStore } from 'zustand'
 import {
+  archetypeLabels,
   baseMonthMs,
   country,
   crime,
   factFor,
   formatFunds,
   gameSession,
+  getDominantArchetype,
   isPeacemaker,
   stanceNames,
   statNames,
@@ -17,6 +19,7 @@ import { PlaybackControls } from '../../../features/session-playback'
 import { EventModal } from '../../../widgets/event-modal'
 import { FactCard } from '../../../widgets/fact-card'
 import { ParallelComparison, ParallelSidebarList } from '../../../widgets/parallel-comparison'
+import { ReflectionModal } from '../../../widgets/reflection-modal'
 import { SessionCalendar } from '../../../widgets/session-calendar'
 import { SummaryCard } from '../../../widgets/summary-card'
 import { CourtyardScene } from './CourtyardScene'
@@ -24,6 +27,7 @@ import { PrisonerAvatar } from './PrisonerAvatar'
 
 interface Props {
   onOverview: () => void
+  onRestart: () => void
   onTheme: () => void
   onFont: () => void
   largeFont: boolean
@@ -43,7 +47,7 @@ const statBarVars: Record<'health' | 'sanity' | 'rehab' | 'respect', string> = {
   respect: 'var(--stat-respect)',
 }
 
-export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props) {
+export function SessionScreen({ onOverview, onRestart, onTheme, onFont, largeFont }: Props) {
   const run = useStore(gameSession, s => s.run)
   const month = useStore(gameSession, s => s.month)
   const speed = useStore(gameSession, s => s.speed)
@@ -93,7 +97,17 @@ export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props)
       <main className="session intake-view">
         <header className="transport">
           <div className="transport-head">
-            <h1><em>1</em> trong 11 triệu · Hồ sơ nhập trại</h1>
+            <h1>
+              <button
+                type="button"
+                className="brand-home-btn"
+                onClick={onRestart}
+                title="Quay về menu để chọn cuộc đời khác"
+              >
+                <em>1</em> trong 11 triệu
+              </button>
+              {' '}· Hồ sơ nhập trại
+            </h1>
             <div className="toolbar">
               <button type="button" onClick={onFont} aria-pressed={largeFont} aria-label="Tăng cỡ chữ">A+</button>
               <button type="button" aria-label="Đổi giao diện sáng hoặc tối" onClick={onTheme}>◐</button>
@@ -128,7 +142,17 @@ export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props)
               ))}
             </div>
             <div className="intake-actions">
-              <button type="button" className="primary" onClick={() => gameSession.getState().play()}>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  if ((run.completedReflections ?? []).includes('INTAKE')) {
+                    gameSession.getState().play()
+                  } else {
+                    gameSession.getState().openReflection('INTAKE')
+                  }
+                }}
+              >
                 Bắt đầu chấp hành án
               </button>
             </div>
@@ -139,6 +163,7 @@ export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props)
             <FactCard countryId={p.countryId} group="LEGAL" title="Khung pháp lý & xét giảm án" />
           </div>
         </div>
+        <ReflectionModal />
       </main>
     )
   }
@@ -152,11 +177,20 @@ export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props)
     <main className="session">
       <header className="transport">
         <div className="transport-head">
-          <h1><em>1</em> trong 11 triệu</h1>
+          <h1>
+            <button
+              type="button"
+              className="brand-home-btn"
+              onClick={onRestart}
+              title="Quay về menu để chọn cuộc đời khác"
+            >
+              <em>1</em> trong 11 triệu
+            </button>
+          </h1>
           <div className="clock"><strong>{month}</strong> tháng</div>
           <div className="progress">
             <span>
-              {phaseLabels[run.phase]} · Năm {year} · {(baseMonthMs / speed / 1000).toLocaleString('vi-VN')} giây/tháng
+              {phaseLabels[run.phase]} · Năm {year} · {(baseMonthMs / speed / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} giây/tháng
             </span>
             <div><i style={{ width: `${progressRatio}%` }} /></div>
           </div>
@@ -227,6 +261,17 @@ export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props)
                 {p.flags.isSnitch && <div><dt>Chỉ điểm</dt><dd>Đang bị nghi ngờ</dd></div>}
                 {peacemaker && <div><dt>Hòa giải</dt><dd>Đang kích hoạt</dd></div>}
                 {p.flags.isWrongful && <div><dt>Hồ sơ án</dt><dd>Án oan nghiêm trọng</dd></div>}
+                {p.served >= 3 && (() => {
+                  const dom = getDominantArchetype(p.archetypeScores)
+                  return dom ? <div><dt>Thiên hướng</dt><dd>{archetypeLabels[dom]}</dd></div> : null
+                })()}
+                {p.cast && p.status === 'IN_PRISON' && (
+                  <>
+                    <div><dt>Cầm đầu khu</dt><dd>{p.cast.cellBoss}</dd></div>
+                    <div><dt>Cùng buồng</dt><dd>{p.cast.cellmate}</dd></div>
+                    <div><dt>Quản giáo</dt><dd>{p.cast.guard}</dd></div>
+                  </>
+                )}
               </dl>
             </section>
 
@@ -363,6 +408,7 @@ export function SessionScreen({ onOverview, onTheme, onFont, largeFont }: Props)
       )}
 
       <EventModal />
+      <ReflectionModal />
     </main>
   )
 }

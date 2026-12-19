@@ -1,6 +1,23 @@
-import { country, purchases, statNames } from './catalog.ts'
+import { country, purchaseRiskChance, purchases, statNames } from './catalog.ts'
 import { random } from './random.ts'
-import type { Actor, Phase, Purchase, Stance, Stats } from './types.ts'
+import type { Actor, Archetype, ArchetypeScores, Phase, Purchase, Stance, Stats } from './types.ts'
+
+export const ARCHETYPE_TIE_BREAK_ORDER: readonly Archetype[] = [
+  'DISCIPLINED',
+  'PRAGMATIC_SURVIVOR',
+  'DEFIANT',
+  'CALCULATING',
+]
+
+export function defaultArchetypeScores(): ArchetypeScores {
+  return { DISCIPLINED: 0, PRAGMATIC_SURVIVOR: 0, DEFIANT: 0, CALCULATING: 0 }
+}
+
+export function getDominantArchetype(scores: ArchetypeScores): Archetype | null {
+  const maxScore = Math.max(...ARCHETYPE_TIE_BREAK_ORDER.map(k => scores[k] ?? 0))
+  if (maxScore < 2) return null
+  return ARCHETYPE_TIE_BREAK_ORDER.find(k => (scores[k] ?? 0) === maxScore) ?? null
+}
 
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi,n))
 export function phaseOf(a: Actor): Phase {
@@ -24,21 +41,141 @@ export function strike(a: Actor, amount: number) {
     if (a.status === 'IN_PRISON') a.flags.solitaryMonths += 2 * (Math.floor(a.flags.strikes / 2) - Math.floor(before / 2))
   }
 }
+export interface PurchaseOutcome {
+  ok: boolean
+  caught?: boolean
+  scammed?: boolean
+  outcomeNote?: string
+}
+
+export function syncInmateContact(a: Actor, month: number): boolean {
+  if (a.flags.hasInmateContact || a.status !== 'IN_PRISON') return false
+  const hasQualifyingTag = (a.tags ?? []).some(
+    t => (t.id === 'TRUSTED_INMATE' || t.id === 'GANG_MEMBER') && (t.expiresAt === null || t.expiresAt > month),
+  )
+  if (a.stats.respect >= 45 || hasQualifyingTag) {
+    a.flags.hasInmateContact = true
+    return true
+  }
+  return false
+}
+
 export function purchaseAllowed(a: Actor, action: Purchase, month: number) {
-  if (a.status !== 'IN_PRISON' || a.spentMonth === month || a.stats.funds < purchases[action].cost) return false
+  const item = purchases[action]
+  if (a.status !== 'IN_PRISON' || a.spentMonth === month || a.stats.funds < item.cost) return false
+  if (a.flags.solitaryMonths > 0 && action !== 'lawyer') return false
+  if (item.category === 'inmate' && !a.flags.hasInmateContact) return false
+  if (item.countries && !item.countries.includes(a.countryId)) return false
+  if (item.excludedCountries && item.excludedCountries.includes(a.countryId)) return false
   if (action === 'letter') return a.countryId !== 'SV' && a.flags.familySupport < 3
   if (action === 'discipline') return a.countryId !== 'NO' && a.flags.strikes > 0
   if (action === 'lawyer') return a.lawyerBonus < .15 && a.totalReductionsCount < 2
   return true
 }
-export function purchase(a: Actor, action: Purchase, month: number) {
-  if (!purchaseAllowed(a,action,month)) return false
+
+function removeGoodConductOnStrike(a: Actor, month: number) {
+  if (!a.tags) return
+  for (const tag of a.tags) {
+    if (tag.id === 'GOOD_CONDUCT' && (tag.expiresAt === null || tag.expiresAt > month)) {
+      tag.expiresAt = month
+    }
+  }
+}
+
+function grantGangProtectionTag(a: Actor, month: number) {
+  if (!a.tags) a.tags = []
+  const expiresAt = month + 12
+  const existing = a.tags.find(t => t.id === 'GANG_MEMBER')
+  if (existing) {
+    existing.createdAt = month
+    existing.expiresAt = expiresAt
+    existing.sourceEvent = 'BLACK_MARKET'
+    existing.sourceChoice = 'bm_contraband_deal'
+  } else {
+    a.tags.push({
+      id: 'GANG_MEMBER',
+      sourceEvent: 'BLACK_MARKET',
+      sourceChoice: 'bm_contraband_deal',
+      createdAt: month,
+      expiresAt,
+      intensity: 1,
+    })
+  }
+}
+
+export function purchaseWithOutcome(a: Actor, action: Purchase, month: number): PurchaseOutcome {
+  if (!purchaseAllowed(a, action, month)) return { ok: false }
+  const item = purchases[action]
   a.spentMonth = month
-  changeStats(a,{funds: -purchases[action].cost, health: action === 'medicine' ? 5 : 0})
+  const risk = purchaseRiskChance(action, a)
+
+  if (action === 'inmate_intel') {
+    if (risk > 0 && random(a) < risk) {
+      changeStats(a, { funds: -item.cost })
+      return { ok: true, scammed: true, outcomeNote: 'Uy tín thấp — bạn bị bạn tù lừa mất tiền mà không lấy được tin gì.' }
+    }
+    changeStats(a, { ...item.stats, funds: -item.cost })
+    return { ok: true, outcomeNote: 'Bạn nắm thêm tin tức ngầm trong khu giam.' }
+  }
+
+  if (action === 'inmate_smokes') {
+    changeStats(a, { ...item.stats, funds: -item.cost })
+    if (risk > 0 && random(a) < risk) {
+      strike(a, 1)
+      removeGoodConductOnStrike(a, month)
+      return { ok: true, caught: true, outcomeNote: 'Bị quản giáo nhắc nhở vì trao đổi đồ lén (+1 vi phạm).' }
+    }
+    return { ok: true, outcomeNote: 'Giao dịch kín đáo với bạn tù diễn ra êm thấm.' }
+  }
+
+  if (action === 'bm_burner_phone') {
+    if (risk > 0 && random(a) < risk) {
+      changeStats(a, { funds: -item.cost, rehab: -6 })
+      strike(a, 1)
+      removeGoodConductOnStrike(a, month)
+      return { ok: true, caught: true, outcomeNote: 'Bị khám buồng đột xuất — tịch thu điện thoại lậu (+1 vi phạm, −6 cải tạo).' }
+    }
+    changeStats(a, { ...item.stats, funds: -item.cost })
+    if (a.flags.familySupport < 3) a.flags.familySupport++
+    return { ok: true, outcomeNote: 'Giữ được liên lạc bí mật với bên ngoài qua điện thoại lậu.' }
+  }
+
+  if (action === 'bm_hooch') {
+    changeStats(a, { ...item.stats, funds: -item.cost })
+    if (risk > 0 && random(a) < risk) {
+      changeStats(a, { health: -5 })
+      strike(a, 1)
+      removeGoodConductOnStrike(a, month)
+      return { ok: true, caught: true, outcomeNote: 'Mùi rượu tự ủ bị phát hiện khi điểm danh (+1 vi phạm, −5 sức khỏe).' }
+    }
+    return { ok: true, outcomeNote: 'Tạm quên áp lực song sắt trong một đêm.' }
+  }
+
+  if (action === 'bm_contraband_deal') {
+    if (risk > 0 && random(a) < risk) {
+      changeStats(a, { funds: -item.cost, rehab: -5 })
+      strike(a, 2)
+      removeGoodConductOnStrike(a, month)
+      return { ok: true, caught: true, outcomeNote: 'Đường dây tuồn hàng bị lộ — bạn bị bắt quả tang (+2 vi phạm).' }
+    }
+    changeStats(a, { ...item.stats, funds: -item.cost })
+    if (country(a.countryId).gameplayTuning.features.hasGangs) {
+      grantGangProtectionTag(a, month)
+      return { ok: true, outcomeNote: 'Móc nối thành công — nhận được sự bảo kê băng đảng trong 12 tháng.' }
+    }
+    return { ok: true, outcomeNote: 'Móc nối lót tay ngầm thành công — tăng mạnh uy tín trong khu giam.' }
+  }
+
+  changeStats(a, { ...item.stats, funds: -item.cost })
   if (action === 'letter') a.flags.familySupport++
+  if (action === 'us_phone_card' && a.flags.familySupport < 3) a.flags.familySupport++
   if (action === 'lawyer') a.lawyerBonus = Math.min(.15, a.lawyerBonus + .05)
-  if (action === 'discipline') strike(a,-1)
-  return true
+  if (action === 'discipline') strike(a, -1)
+  return { ok: true }
+}
+
+export function purchase(a: Actor, action: Purchase, month: number) {
+  return purchaseWithOutcome(a, action, month).ok
 }
 export function reduceSentence(a: Actor, percent: number) {
   const room = Math.floor(a.sentenceTotal / 2) - a.reducedMonths
@@ -64,9 +201,12 @@ function applyStance(a: Actor, stance: Stance) {
       break
     }
     case 'LAY_LOW': changeStats(a,{sanity:1,rehab:1,respect:-1}); break
-    case 'SOCIALIZE':
-      changeStats(a,{respect:3, rehab:-1, funds:-10})
-      if (a.stats.rehab < 35 && random(a) < .08) strike(a,1)
+    case 'SOCIALIZE': {
+      const paid = a.stats.funds >= 10
+      changeStats(a, { respect: paid ? 3 : 1, rehab: -1, funds: paid ? -10 : 0 })
+      if (a.stats.rehab < 35 && random(a) < .08) strike(a, 1)
+      break
+    }
   }
 }
 export function prisonMonth(a: Actor, stance: Stance, first: boolean, log: (message: string) => void) {
@@ -101,6 +241,7 @@ export function prisonMonth(a: Actor, stance: Stance, first: boolean, log: (mess
   } else log('Kỳ xét giảm án kết thúc, thời hạn án giữ nguyên.')
 }
 export function assess(a: Actor) {
+  if (a.status === 'EXONERATED') return
   if (a.stats.health <= 0) a.status = 'DECEASED'
   if (a.status !== 'IN_PRISON') return
   if (a.served > 120 && country(a.countryId).gameplayTuning.features.hasGangs && a.stats.respect >= 90 && a.flags.gangTier === 3 && a.flags.solitaryMonths === 0) a.status = 'KINGPIN'

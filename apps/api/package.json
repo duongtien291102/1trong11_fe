@@ -6,6 +6,9 @@
     "dev": "tsx watch src/main.ts",
     "build": "tsc",
     "start": "node dist/main.js",
+    "validate:data": "node scripts/validate-data.mjs",
+    "smoke:mp": "node scripts/smoke-supabase-mp.mjs",
+    "smoke:mp5": "node scripts/smoke-mp5-live.mjs",
     "test": "tsx --test \"test/**/*.test.ts\""
   },
   "devDependencies": {

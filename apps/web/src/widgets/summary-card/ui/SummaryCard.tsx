@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore } from 'zustand'
 import { country, crime, endingLabel, endings, factFor, formatFunds, gameSession, statNames, type Actor } from '../../../entities/game-session'
-import { endingSummaries, exportSummaryPng } from '../model/exportCard'
+import { endingSummaryText, exportSummaryPng } from '../model/exportCard'
 import './summary.css'
 
 function actorStatus(a: Actor): string {
@@ -24,6 +24,7 @@ export function SummaryCard() {
   const factGroup = run.ending === 'REHABILITATED' || run.ending === 'RECIDIVIST' ? 'REINTEGRATION' : 'POPULATION'
   const fact = factFor(p.countryId, factGroup)
   const showFacts = run.settings.showRealWorldFacts
+  const monthlyEntries = run.eventLog.filter(entry => entry.kind === 'month')
 
   async function downloadPng(format: 'mobile' | 'desktop') {
     if (!run) return
@@ -49,7 +50,8 @@ export function SummaryCard() {
 
   async function shareResult() {
     if (!run || !run.ending) return
-    const summaryText = `1 trong 11 triệu — ${p.name} (${home.name}, ${crimeInfo?.name ?? p.crimeId}): ${endings[run.ending]}${variant ? ` (${variant})` : ''} sau ${run.currentMonth} tháng.`
+    const quote = run.finalReflection?.trim() ? `\n“${run.finalReflection.trim()}”` : ''
+    const summaryText = `1 trong 11 triệu — ${p.name} (${home.name}, ${crimeInfo?.name ?? p.crimeId}): ${endings[run.ending]}${variant ? ` (${variant})` : ''} sau ${run.currentMonth} tháng.${quote}`
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({ title: '1 trong 11 triệu — Thẻ tổng kết', text: summaryText })
@@ -74,7 +76,7 @@ export function SummaryCard() {
             {endings[run.ending]}
             {variant && <span className="summary-variant"> · {variant}</span>}
           </h2>
-          <p className="summary-desc">{endingSummaries[run.ending]}</p>
+          <p className="summary-desc">{endingSummaryText(run.ending)}</p>
         </div>
         <button type="button" className="primary" onClick={() => gameSession.getState().nextRun()}>
           Chơi lượt mới
@@ -117,6 +119,19 @@ export function SummaryCard() {
         </div>
       </section>
 
+      {monthlyEntries.length > 0 && (
+        <details>
+          <summary>Đọc lại nhật ký từng tháng</summary>
+          <ol className="journal journal-scroll">
+            {monthlyEntries.map(entry => (
+              <li key={entry.month}>
+                <small>Tháng {entry.month}</small>
+                <div><strong>{entry.title}</strong><span>{entry.text}</span></div>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       {p.majorEvents.length > 0 && (
         <section aria-label="Timeline sự kiện lớn">
           <h3>Timeline sự kiện lớn</h3>
@@ -153,6 +168,37 @@ export function SummaryCard() {
           </p>
         </aside>
       )}
+
+      <section className="summary-reflection" aria-labelledby="final-reflection-heading">
+        <div className="summary-reflection-head">
+          <h3 id="final-reflection-heading">Cảm nghĩ sau ván mô phỏng</h3>
+          <span>{(run.finalReflection ?? '').length}/160</span>
+        </div>
+        <div className="summary-tags" role="group" aria-label="Gợi ý cảm nghĩ nhanh">
+          {[
+            'Chỉ một bước ngoặt khác, cả cuộc đời đã rẽ sang hướng khác.',
+            'Môi trường giam giữ quyết định rất lớn cơ hội làm lại cuộc đời.',
+            'Tự do là điều bình thường nhất nhưng cũng quý giá nhất.',
+          ].map(tag => (
+            <button
+              key={tag}
+              type="button"
+              className="summary-tag"
+              onClick={() => gameSession.getState().setFinalReflection(tag)}
+            >
+              {tag}
+            </button>
+          ))}
+        </div>
+        <textarea
+          rows={2}
+          maxLength={160}
+          value={run.finalReflection ?? ''}
+          onChange={e => gameSession.getState().setFinalReflection(e.target.value)}
+          placeholder="Viết 1 câu cảm nghĩ ngắn của bạn (tùy chọn)..."
+        />
+        <p className="summary-reflection-note">Sẽ được in trực tiếp lên ảnh Thẻ tổng kết khi tải xuống.</p>
+      </section>
 
       <footer className="summary-actions">
         <button type="button" disabled={exporting} onClick={() => downloadPng('mobile')}>

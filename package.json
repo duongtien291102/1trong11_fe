@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "concurrently -k -n api,web \"npm run dev -w @game/api\" \"npm run dev -w @game/web\"",
     "check:arch": "depcruise --config .dependency-cruiser.cjs apps/web/src apps/api/src",
+    "validate:data": "npm run validate:data -w @game/api",
     "check": "npm run check:arch && npm test && npm run build",
     "test": "npm run test --workspaces",
     "build": "npm run build --workspaces"
