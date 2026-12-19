@@ -27,8 +27,8 @@ export function ReflectionModal() {
   const copy: Record<ReflectionMilestone, { kicker: string; title: string; prompt: string; submit: string }> = {
     INTAKE: {
       kicker: 'NHẬP TRẠI · CẢM NHẬN ĐẦU TIÊN',
-      title: 'Mới bước chân vào trại giam',
-      prompt: `Cửa sắt vừa khép lại tại ${home.name}. Cảm nhận đầu tiên của bạn lúc này là gì?`,
+      title: 'Cửa sắt khép lại sau lưng',
+      prompt: `Bạn vừa bước vào trại giam tại ${home.name}. Cảm nhận đầu tiên và mục tiêu của bạn trong chặng đường sắp tới là gì?`,
       submit: 'Lưu & bắt đầu',
     },
     MONTH_3: {

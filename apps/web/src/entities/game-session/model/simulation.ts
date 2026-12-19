@@ -209,14 +209,6 @@ export function resolveMonth(
     }
 
     const phase = checkEndingStep(run)
-    if (!run.ending && !run.pending) {
-      const done = run.completedReflections ?? []
-      if (action.eventId.startsWith('EVT_CELL_') && action.eventId.endsWith('_03') && !done.includes('MONTH_3')) {
-        run.pendingReflection = 'MONTH_3'
-      } else if (action.eventId === 'EVT_POST_00' && !done.includes('RELEASE')) {
-        run.pendingReflection = 'RELEASE'
-      }
-    }
     if (run.ending || run.currentMonth % 6 === 0) {
       run.comparison = structuredClone([run.player, ...run.npcs])
       run.comparisonMonth = run.currentMonth
