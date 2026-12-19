@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { country, formatFunds, gameSession, stanceNames, type CountryId, type Stance } from '../../../entities/game-session'
 import { CanteenActions } from './CanteenActions'
@@ -29,15 +29,35 @@ const stanceList: Stance[] = ['HARD_LABOR', 'TRAIN_STUDY', 'SOCIALIZE', 'LAY_LOW
 export function MonthlyFocusCard() {
   const run = useStore(gameSession, s => s.run)
   const [showCanteen, setShowCanteen] = useState(false)
+  const wasRunningRef = useRef(false)
+
+  const openCanteen = useCallback(() => {
+    wasRunningRef.current = gameSession.getState().status === 'running'
+    if (wasRunningRef.current) {
+      gameSession.getState().pause()
+    }
+    setShowCanteen(true)
+  }, [])
+
+  const closeCanteen = useCallback(() => {
+    setShowCanteen(false)
+    if (wasRunningRef.current) {
+      wasRunningRef.current = false
+      const cur = gameSession.getState().run
+      if (cur && !cur.ending && !cur.pending && !cur.pendingReflection) {
+        gameSession.getState().play()
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!showCanteen) return
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') setShowCanteen(false)
+      if (e.key === 'Escape') closeCanteen()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [showCanteen])
+  }, [showCanteen, closeCanteen])
 
   if (!run) return null
   const p = run.player
@@ -94,7 +114,7 @@ export function MonthlyFocusCard() {
             className={`canteen-toggle${showCanteen ? ' open' : ''}`}
             aria-haspopup="dialog"
             aria-expanded={showCanteen}
-            onClick={() => setShowCanteen(true)}
+            onClick={openCanteen}
           >
             Chi tiêu · Canteen {spentThisMonth ? '(Đã dùng)' : ''}
           </button>
@@ -106,7 +126,7 @@ export function MonthlyFocusCard() {
           className="canteen-backdrop"
           role="presentation"
           onClick={e => {
-            if (e.target === e.currentTarget) setShowCanteen(false)
+            if (e.target === e.currentTarget) closeCanteen()
           }}
         >
           <div
@@ -123,7 +143,7 @@ export function MonthlyFocusCard() {
                 type="button"
                 className="canteen-close"
                 aria-label="Đóng"
-                onClick={() => setShowCanteen(false)}
+                onClick={closeCanteen}
               >
                 Đóng ✕
               </button>
