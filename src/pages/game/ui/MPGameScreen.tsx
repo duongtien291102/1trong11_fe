@@ -104,6 +104,7 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
   const [outsideBusy, setOutsideBusy] = useState(false)
   const [targetCellmateId, setTargetCellmateId] = useState<string>('')
   const [notice, setNotice] = useState('')
+  const [retryTurn, setRetryTurn] = useState<{ month: number; stance: Stance } | null>(null)
   const [error, setError] = useState('')
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [pendingSpeed, setPendingSpeed] = useState<MpSpeed | null>(null)
@@ -201,12 +202,15 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
     }
   }
 
-  async function handleCommit() {
-    if (!selectedStance || me.committedStance !== null || me.status !== 'in_prison' || submitting || Boolean(pendingEvent)) return
+  async function handleCommit(retry = false) {
+    const turn = retry ? retryTurn : selectedStance && { month: room.currentMonth, stance: selectedStance }
+    if (!turn || submitting) return
+    if (!retry && (retryTurn || me.committedStance || me.status !== 'in_prison' || state.storyState?.activeDilemma)) return
     setSubmitting(true)
     setError('')
     try {
-      const res = await commitMpStance(room.id, token, selectedStance)
+      const res = await commitMpStance(room.id, token, turn.stance, turn.month)
+      setRetryTurn(null)
       if (res.resolved && res.myPrivate) {
         setNotice(`Tháng ${res.myPrivate.currentMonth} đã hoàn tất.`)
         setSelectedStance(null)
@@ -214,7 +218,8 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
       const refreshed = await getMpRoom(room.id, token)
       setState(prev => ({ ...refreshed, room: preserveSpeed(refreshed.room, prev.room) }))
     } catch (err) {
-      setError(err instanceof MultiplayerApiError ? err.message : 'Chốt tháng thất bại.')
+      setRetryTurn(err instanceof MultiplayerApiError && err.status < 500 ? null : turn)
+      setError(err instanceof MultiplayerApiError ? err.message : 'Chưa xác nhận được lượt. Bạn có thể bấm Chốt tháng để thử lại.')
     } finally {
       setSubmitting(false)
     }
@@ -442,7 +447,15 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
         </div>
       </header>
 
-      {error && <div className="mp-banner" role="alert">{error}</div>}
+      {retryTurn && (
+        <div className="mp-banner">
+          <span role="status">Chưa xác nhận được lượt tháng {retryTurn.month}.</span>{' '}
+          <button type="button" disabled={submitting} onClick={() => void handleCommit(true)}>
+            {submitting ? 'Đang gửi lại…' : 'Thử lại lượt này'}
+          </button>
+        </div>
+      )}
+      {error && !retryTurn && <div className="mp-banner" role="alert">{error}</div>}
       {notice && <div className="mp-note" role="status" style={{ padding: '0 1.5rem' }}>{notice}</div>}
       {story?.roomAlert && (
         <div className="mp-story-alert" role="status">
@@ -617,7 +630,7 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
                   <button
                     type="button"
                     className="primary"
-                    disabled={!selectedStance || me.committedStance !== null || submitting || Boolean(pendingEvent) || Boolean(story?.activeDilemma)}
+                    disabled={Boolean(retryTurn) || !selectedStance || me.committedStance !== null || submitting || Boolean(pendingEvent) || Boolean(story?.activeDilemma)}
                     onClick={() => void handleCommit()}
                   >
                     {me.committedStance !== null
@@ -781,7 +794,7 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
       </div>
 
       {/* Story Event Modal — identical experience to Single-Player */}
-      {pendingEvent && (
+      {pendingEvent && !retryTurn && (
         <div className="canteen-backdrop" role="dialog" aria-modal="true" aria-labelledby="mp-event-title">
           <div className="card mp-event-modal">
             <span className="intake-kicker">THÁNG {me.currentMonth} · {pendingEvent.priority}</span>

@@ -99,10 +99,12 @@ test('setMpIntendedStance sends PATCH /stance with token and stance body', async
 })
 
 test('commitMpStance sends POST /commit and returns allCommitted', async () => {
-  const fetchImpl: typeof fetch = async () =>
-    jsonResponse(200, { ok: true, data: { ok: true, committedStance: 'LAY_LOW', allCommitted: true } })
+  const fetchImpl: typeof fetch = async (_url, init) => {
+    assert.deepEqual(JSON.parse(String(init?.body)), { stance: 'LAY_LOW', expectedMonth: 0 })
+    return jsonResponse(200, { ok: true, data: { ok: true, committedStance: 'LAY_LOW', allCommitted: true } })
+  }
 
-  const res = await commitMpStance('room-1', 'tok', 'LAY_LOW', { baseUrl: '/api/mp', fetchImpl })
+  const res = await commitMpStance('room-1', 'tok', 'LAY_LOW', 0, { baseUrl: '/api/mp', fetchImpl })
   assert.equal(res.committedStance, 'LAY_LOW')
   assert.equal(res.allCommitted, true)
 })

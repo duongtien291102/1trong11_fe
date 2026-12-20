@@ -328,6 +328,7 @@ export function commitMpStance(
   roomRef: string,
   playerToken: string,
   stance: Stance,
+  expectedMonth: number,
   options?: MpApiOptions,
 ): Promise<{ ok: true; committedStance: Stance; allCommitted: boolean; resolved?: boolean; myPrivate?: PrivatePlayerView }> {
   return mpRequest<{ ok: true; committedStance: Stance; allCommitted: boolean; resolved?: boolean; myPrivate?: PrivatePlayerView }>(
@@ -335,7 +336,7 @@ export function commitMpStance(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
-      body: JSON.stringify({ stance }),
+      body: JSON.stringify({ stance, expectedMonth }),
     },
     options,
   )
