@@ -287,9 +287,9 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
       {!recovering && phase === 'initial' && (
         <div className="mp-grid">
           <section className="card mp-card">
-            <span className="intake-kicker">PHÒNG CHƠI 2–3 NGƯỜI</span>
-            <h2>Tạo phòng mới</h2>
-            <p>Chủ phòng có thể bắt đầu với 2 người. Đủ 3 người, ván tự bắt đầu.</p>
+            <span className="intake-kicker">ĐỒNG PHẠM CÙNG VỤ ÁN · 2–3 NGƯỜI (18+)</span>
+            <h2>Lập hồ sơ vụ án mới</h2>
+            <p>Cả nhóm bị bắt trong cùng một phi vụ và tống vào chung phân khu. Đủ mặt sẽ bước vào Phòng hỏi cung biệt lập Tháng 0.</p>
             <form onSubmit={handleCreate} className="mp-form">
               <label>
                 <span>Tên của bạn</span>
@@ -310,9 +310,9 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
           </section>
 
           <section className="card mp-card">
-            <span className="intake-kicker">THAM GIA BẰNG MÃ</span>
-            <h2>Vào phòng có sẵn</h2>
-            <p>Nhập mã phòng 6 ký tự từ bạn bè để vào cùng buồng giam.</p>
+            <span className="intake-kicker">NHẬP BUỒNG THEO MÃ CÁO TRẠNG</span>
+            <h2>Vào vụ án có sẵn</h2>
+            <p>Nhập mã phòng 6 ký tự từ đồng phạm của bạn để cùng bước lên xe bít bùng.</p>
             <form onSubmit={handleJoin} className="mp-form">
               <label>
                 <span>Mã phòng</span>
@@ -361,9 +361,10 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
           {pollStatus === 'reconnecting' && <p className="mp-error" role="status">Đang kết nối lại...</p>}
 
           <div className="mp-room-meta">
-            <div><strong>Quốc gia:</strong> {roomCountry?.name ?? room.countryId} ({roomCountry?.gameplayTuning.difficulty ?? ''})</div>
-            <div><strong>Tội danh:</strong> {roomCrime?.name ?? room.crimeId}</div>
-            <div><strong>Mức án:</strong> {room.sentenceTotal} tháng</div>
+            <div><strong>Bối cảnh cáo trạng:</strong> Đồng phạm bị bắt chung một chuyên án — giam cùng buồng</div>
+            <div><strong>Quốc gia thụ án:</strong> {roomCountry?.name ?? room.countryId} ({roomCountry?.gameplayTuning.difficulty ?? ''})</div>
+            <div><strong>Tội danh chung:</strong> {roomCrime?.name ?? room.crimeId}</div>
+            <div><strong>Khung án ban đầu:</strong> {room.sentenceTotal} tháng (có thể biến động sau vòng Thẩm vấn mật Tháng 0!)</div>
             <div>
               <strong>Chỉ số gốc:</strong> SK {room.initialStats.health} · TT {room.initialStats.sanity} · CT {room.initialStats.rehab} · UT {room.initialStats.respect} · Funds {room.initialStats.funds}
             </div>

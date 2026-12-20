@@ -99,7 +99,7 @@ test('canonical v2.4 catalog integrity', () => {
   assert.equal(crimes.length, 30)
   assert.equal(crimes.reduce((s, c) => s + c.spawnWeight, 0), 100)
   assert.ok(crimes.every(c => c.sentenceMonths.min >= 60))
-  assert.equal(events.length, 249)
+  assert.equal(events.length, 270)
   assert.equal(eventById('EVT_INIT_01'), undefined)
   assert.ok(events.every(e => Array.isArray(e.tags)))
   assert.equal(micros.length, 80)

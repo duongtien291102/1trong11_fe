@@ -48,9 +48,15 @@ const simulationPhaseSchema = z.enum([
   'WAITING_FOR_STANCE','MONTH_STARTED','SIMULATION_PROCESSING','WAITING_FOR_EVENT_CHOICE',
   'APPLYING_CONSEQUENCES','MONTH_SUMMARY','CHECKING_END_CONDITION','ENDING',
 ])
+const prisonCastSchema = z.object({
+  cellBoss: z.string(),
+  cellmate: z.string(),
+  guard: z.string(),
+})
 const actorWithRng = actor.extend({
   rngState: rngStateSchema.optional(),
   tags: z.array(tagStateSchema).optional(),
+  cast: prisonCastSchema.optional(),
 })
 const pendingEffectSchema = z.object({
   id: z.string(),

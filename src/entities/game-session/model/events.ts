@@ -1,8 +1,15 @@
-import { country, events } from './catalog.ts'
+import { country, crime, events } from './catalog.ts'
 import { random, weighted } from './random.ts'
 import { ARCHETYPE_TIE_BREAK_ORDER, assess, changeStats, clamp, getDominantArchetype, increaseSentence, phaseOf, reduceSentence, strike } from './rules.ts'
+import { formatCastText } from './spawn.ts'
 import { applyChoiceTags, consequenceTagDefinitions, evaluateEventTags, hasActiveTag } from './tag-engine.ts'
 import type { Actor, Choice, Clause, ConsequenceTagDefinition, CountryId, GameEvent, Stance } from './types.ts'
+
+export function choiceUnlocked(choice: Choice, actor: Pick<Actor, 'archetypeScores'>): boolean {
+  if (!choice.requireArchetype) return true
+  const score = actor.archetypeScores?.[choice.requireArchetype.archetype] ?? 0
+  return score >= choice.requireArchetype.minScore
+}
 
 export function choiceActualCost(choice: Choice, countryId: CountryId): number {
   const funds = choice.effects.stats?.funds
@@ -15,8 +22,13 @@ function matches(a: Actor, stance: Stance | undefined, clause: Clause, month = 0
   const values: Record<string,number> = { ServedMonths:a.served, Health:a.stats.health, Sanity:a.stats.sanity, Rehab:a.stats.rehab,
     Respect:a.stats.respect, Funds:a.stats.funds, FamilySupport:a.flags.familySupport, GangTier:a.flags.gangTier, Strikes:a.flags.strikes,
     SentenceRemaining:a.sentenceRemaining, PostReleaseMonths:a.postMonth }
+  const crimeCategory = crime(a.crimeId)?.category
   return Object.entries(clause).every(([key,value]) => {
     if (key === 'countries' || key === 'excludedCountries') return Array.isArray(value) && value.includes(a.countryId) === (key === 'countries')
+    if (key === 'crimes' || key === 'excludedCrimes') return Array.isArray(value) && value.includes(a.crimeId) === (key === 'crimes')
+    if (key === 'crimeCategories' || key === 'excludedCrimeCategories') {
+      return Boolean(crimeCategory) && Array.isArray(value) && value.includes(crimeCategory!) === (key === 'crimeCategories')
+    }
     if (key === 'stance') return stance === value
     if (key === 'postReleaseMonth') return a.postMonth === value
     if (key === 'gangTier' || key === 'isWrongful' || key === 'isSnitch') return a.flags[key] === value
@@ -55,8 +67,9 @@ export function selectEvent(
   const pool = eventPool.filter(e => eligible(e,a,stance,month,tagDefinitions))
   const mandatory = pool.filter(e => {
     if (e.priority !== 'MANDATORY') return false
-    if (e.id !== 'EVT_SNITCH_EXPOSED') return true
-    return (a.countryId === 'US' || a.countryId === 'SV' || a.stats.respect < 40) && random(a) < .08
+    if (e.id !== 'EVT_SNITCH_EXPOSED' && e.id !== 'EVT_SNITCH_EXPOSED_NON_GANG') return true
+    const rollChance = hasActiveTag(a, 'SNITCH_KNOWN', month) ? .25 : .08
+    return (a.countryId === 'US' || a.countryId === 'SV' || a.stats.respect < 45) && random(a) < rollChance
   })
   if (mandatory.length) {
     const maxWeight = Math.max(...mandatory.map(e => e.weight))
@@ -141,8 +154,10 @@ export function resolveChoice(
     text += ' Tòa án tuyên tăng thêm ' + special.addSentenceMonths + ' tháng án phạt.'
   }
   a.recentEventCooldowns[e.id] = month
-  a.majorEvents.push({month,title:e.title,text,eventId:e.id})
+  const formattedTitle = formatCastText(e.title, a)
+  const formattedText = formatCastText(text, a)
+  a.majorEvents.push({month,title:formattedTitle,text:formattedText,eventId:e.id})
   applyChoiceTags(a, choice.tags, e.id, choice.text, month, tagDefinitions)
   assess(a)
-  return text
+  return formattedText
 }

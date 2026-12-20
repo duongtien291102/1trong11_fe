@@ -1,7 +1,55 @@
 import { countries, country, crimes, ids } from './catalog.ts'
 import { migrateRngState, random, seedValue, weighted } from './random.ts'
 import { defaultArchetypeScores } from './rules.ts'
-import type { Actor, CountryId, Meta, Run } from './types.ts'
+import type { Actor, CountryId, Meta, PrisonCast, Run } from './types.ts'
+
+const CAST_POOLS: Record<CountryId, { cellBoss: readonly string[]; cellmate: readonly string[]; guard: readonly string[] }> = {
+  US: {
+    cellBoss: ['Dante "Razor" Cruz', 'Ray "Big Dog" Vance', 'Hector "Diablo" Reyes', 'Tyrone "King" Knox'],
+    cellmate: ['Tommy "Twitch" Reed', 'Leo Brooks', 'Sammy Morales', 'Cole Jenkins'],
+    guard: ['Sĩ quan Sgt. Miller', 'Quản giáo Vance', 'Quản giáo Callahan', 'Sĩ quan Briggs'],
+  },
+  VN: {
+    cellBoss: ['Hùng "Sẹo" (Trưởng buồng)', 'Khánh "Trọc" (Trưởng buồng)', 'Bình "Đen" (Trưởng buồng)', 'Tùng "Cổ Lễ" (Trưởng buồng)'],
+    cellmate: ['Tuấn "Còm"', 'Hải "Bụi"', 'Phúc "Mọt Sách"', 'Lâm "Chợ Lớn"'],
+    guard: ['Đại úy Sơn', 'Thượng úy Kiên', 'Thiếu tá Hòa', 'Đại úy Thắng'],
+  },
+  SV: {
+    cellBoss: ['El Sombra', 'El Flaco', 'Chucho "El Mudo"', 'Ramiro "Toro"'],
+    cellmate: ['Mateo Ríos', 'Diego Vásquez', 'Tomás Flores', 'Ernesto Cruz'],
+    guard: ['Trung sĩ Salazar', 'Sĩ quan Mendoza', 'Đại đội trưởng Ortiz', 'Sĩ quan Delgado'],
+  },
+  NO: {
+    cellBoss: ['Anders Bakken (Đại diện dãy)', 'Henrik Solberg (Cựu binh khu)', 'Kristian Eide (Trưởng nhóm bếp)', 'Oskar Berg'],
+    cellmate: ['Mikkel Larsen', 'Emil Haugen', 'Sander Olsen', 'Lukas Nygård'],
+    guard: ['Cán bộ liên lạc Jonas', 'Cán bộ liên lạc Tobias', 'Quản giáo Ingrid', 'Cán bộ liên lạc Magnus'],
+  },
+}
+
+const DEFAULT_CAST: Record<CountryId, PrisonCast> = {
+  US: { cellBoss: 'Dante "Razor" Cruz', cellmate: 'Tommy "Twitch" Reed', guard: 'Sĩ quan Sgt. Miller' },
+  VN: { cellBoss: 'Hùng "Sẹo" (Trưởng buồng)', cellmate: 'Tuấn "Còm"', guard: 'Đại úy Sơn' },
+  SV: { cellBoss: 'El Sombra', cellmate: 'Mateo Ríos', guard: 'Trung sĩ Salazar' },
+  NO: { cellBoss: 'Anders Bakken (Đại diện dãy)', cellmate: 'Mikkel Larsen', guard: 'Cán bộ liên lạc Jonas' },
+}
+
+export function generateCast(countryId: CountryId, state: { rng: number }): PrisonCast {
+  const pool = CAST_POOLS[countryId]
+  return {
+    cellBoss: pool.cellBoss[Math.floor(random(state) * pool.cellBoss.length)]!,
+    cellmate: pool.cellmate[Math.floor(random(state) * pool.cellmate.length)]!,
+    guard: pool.guard[Math.floor(random(state) * pool.guard.length)]!,
+  }
+}
+
+export function formatCastText(text: string, actor: Pick<Actor, 'countryId' | 'cast'>): string {
+  if (!text.includes('{{')) return text
+  const cast = actor.cast ?? DEFAULT_CAST[actor.countryId]
+  return text
+    .replaceAll('{{cellBoss}}', cast.cellBoss)
+    .replaceAll('{{cellmate}}', cast.cellmate)
+    .replaceAll('{{guard}}', cast.guard)
+}
 
 const NAME_POOLS: Record<CountryId, { first: readonly string[]; last: readonly string[] }> = {
   US: {
@@ -52,6 +100,7 @@ export function spawn(seed: string, meta: Meta, requested?: CountryId, name?: st
       archetypeScores: defaultArchetypeScores(),
       rngState: migrateRngState(seedValue(seed + ':' + id)),
       tags: [],
+      cast: generateCast(id, { rng: seedValue(seed + ':cast:' + id) }),
     }
   }
   const player = person(home,true)

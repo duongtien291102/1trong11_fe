@@ -1,11 +1,12 @@
 import { country, events, ids, policy, purchases } from './catalog.ts'
 import { formatFunds } from './currency.ts'
-import { choiceActualCost, resolveChoice, selectEvent } from './events.ts'
+import { choiceActualCost, choiceUnlocked, resolveChoice, selectEvent } from './events.ts'
 import { factFor } from './facts.ts'
 import { applyMonthlyEvents } from './monthlyEvents.ts'
 import { monthlyEntry } from './monthlyJournal.ts'
 import { migrateRngState, nextRNG, random } from './random.ts'
 import { assess, changeStats, countrySpecialtyPurchases, outsideMonth, phaseOf, prisonMonth, purchase, purchaseAllowed, syncInmateContact } from './rules.ts'
+import { formatCastText } from './spawn.ts'
 import { applyChoiceTags, consequenceTagDefinitions, processExpiredTags } from './tag-engine.ts'
 import {
   ENDING_PRIORITY,
@@ -72,13 +73,17 @@ export function npcStep(a: Actor, month: number, first: boolean) {
   if (a.status !== 'RELEASED' && a.status !== 'IN_PRISON') return
   const event = selectEvent(a, stance, month, rules.annualMajorEventFromPreferredTags)
   if (event && event.choices.length > 0) {
-    resolveChoice(a, event, event.choices[Math.floor(random(a) * event.choices.length)]!, month)
+    const unlockedChoices = event.choices.filter(c => choiceUnlocked(c, a))
+    const pool = unlockedChoices.length > 0 ? unlockedChoices : event.choices
+    resolveChoice(a, event, pool[Math.floor(random(a) * pool.length)]!, month)
   }
 }
 
 function hasValidChoice(event: GameEvent, actor: Actor): boolean {
   if (!event.choices.length) return false
-  return event.choices.some(c => !c.dynamicCost || actor.stats.funds >= choiceActualCost(c, actor.countryId))
+  return event.choices.some(
+    c => choiceUnlocked(c, actor) && (!c.dynamicCost || actor.stats.funds >= choiceActualCost(c, actor.countryId)),
+  )
 }
 
 function syncActorRng(run: Run) {
@@ -186,6 +191,9 @@ export function resolveMonth(
     if (!event || !choice) {
       return { success: false, state: run, phase: run.currentPhase ?? 'WAITING_FOR_EVENT_CHOICE', error: 'Invalid event choice.' }
     }
+    if (!choiceUnlocked(choice, run.player)) {
+      return { success: false, state: run, phase: 'WAITING_FOR_EVENT_CHOICE', error: 'Archetype requirement not met for choice.' }
+    }
     if (choice.dynamicCost && run.player.stats.funds < choiceActualCost(choice, run.player.countryId)) {
       return { success: false, state: run, phase: 'WAITING_FOR_EVENT_CHOICE', error: 'Insufficient funds for dynamicCost choice.' }
     }
@@ -206,7 +214,7 @@ export function resolveMonth(
     run.pendingChoiceId = null
     const unlocked = syncInmateContact(p, action.month)
     const unlockNote = unlocked ? ' · Mở khóa mục chi tiêu Bạn tù cho cả ván.' : ''
-    run.eventLog.push({ month: action.month, title: event.title, text: outcome + unlockNote, eventId: event.id })
+    run.eventLog.push({ month: action.month, title: formatCastText(event.title, p), text: outcome + unlockNote, eventId: event.id })
     run.pauseReason = stopReason(p, before)
 
     if (prison && p.status === 'RELEASED') {
@@ -310,7 +318,7 @@ export function resolveMonth(
       if (selected && hasValidChoice(selected, p)) {
         run.pending = selected.id
         run.pendingEventId = selected.id
-        run.pauseReason = selected.title
+        run.pauseReason = formatCastText(selected.title, p)
       } else {
         // Step 7: Monthly quiet-month events (at most 1 entry per month)
         const groups: FactGroup[] = p.status === 'IN_PRISON' ? ['POPULATION', 'PRISON_LIFE', 'LEGAL'] : ['REINTEGRATION', 'LEGAL']

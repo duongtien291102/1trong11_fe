@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import { choiceActualCost, eventById, formatFunds, gameSession } from '../../../entities/game-session'
+import { archetypeLabels, choiceActualCost, choiceUnlocked, eventById, formatCastText, formatFunds, gameSession } from '../../../entities/game-session'
 import './event-modal.css'
 
 export function EventModal() {
@@ -40,6 +40,11 @@ export function EventModal() {
   }
 
   const p = run.player
+  const firstEnabledIdx = event.choices.findIndex(choice => {
+    const actualCost = choiceActualCost(choice, p.countryId)
+    const insufficient = Boolean(choice.dynamicCost) && p.stats.funds < actualCost
+    return !insufficient && choiceUnlocked(choice, p)
+  })
 
   return (
     <div className="modal-backdrop" role="presentation">
@@ -61,27 +66,42 @@ export function EventModal() {
               Tạm gác lại <span aria-hidden="true">▾</span>
             </button>
           </div>
-          <h2 id="event-modal-title">{event.title}</h2>
+          <h2 id="event-modal-title">{formatCastText(event.title, p)}</h2>
         </header>
-        <p id="event-modal-desc" className="event-desc">{event.description}</p>
+        <p id="event-modal-desc" className="event-desc">{formatCastText(event.description, p)}</p>
         <div className="event-choices">
           {event.choices.map((choice, index) => {
             const actualCost = choiceActualCost(choice, p.countryId)
             const insufficient = Boolean(choice.dynamicCost) && p.stats.funds < actualCost
+            const unlocked = choiceUnlocked(choice, p)
+            const disabled = insufficient || !unlocked
+            const req = choice.requireArchetype
+            const currentScore = req ? (p.archetypeScores[req.archetype] ?? 0) : 0
             const formattedCost = actualCost > 0 ? formatFunds(actualCost, p.countryId) : ''
-            const tooltip = insufficient ? `Cần ${formattedCost}` : undefined
+            const tooltip = !unlocked && req
+              ? `Đòi hỏi thiên hướng ${archetypeLabels[req.archetype]} ≥ ${req.minScore} (hiện có ${currentScore})`
+              : insufficient
+                ? `Cần ${formattedCost}`
+                : undefined
             return (
               <button
                 key={index}
-                ref={index === 0 ? firstBtn : undefined}
+                ref={index === (firstEnabledIdx >= 0 ? firstEnabledIdx : 0) ? firstBtn : undefined}
                 type="button"
-                className="choice-btn"
-                disabled={insufficient}
+                className={`choice-btn${req && unlocked ? ' choice-archetype-unlocked' : ''}`}
+                disabled={disabled}
                 title={tooltip}
                 onClick={() => gameSession.getState().choose(event.id, index, run.currentMonth)}
               >
+                {req && (
+                  <small className={unlocked ? 'choice-arch-badge' : 'choice-warn'}>
+                    {unlocked
+                      ? `Đòn quyết định · ${archetypeLabels[req.archetype]}`
+                      : `Khóa thiên hướng · Cần ${archetypeLabels[req.archetype]} ≥ ${req.minScore} (hiện ${currentScore})`}
+                  </small>
+                )}
                 <span className="choice-text">
-                  {choice.text}
+                  {formatCastText(choice.text, p)}
                   {actualCost > 0 && <strong className="choice-cost"> ({formatFunds(-actualCost, p.countryId)})</strong>}
                 </span>
                 {insufficient && <small className="choice-warn">Cần {formattedCost}</small>}

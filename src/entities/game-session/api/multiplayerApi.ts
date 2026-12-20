@@ -19,6 +19,57 @@ export type QuickChatCode =
   | 'I_PICK_LAY_LOW'
   | 'I_AM_AFK'
   | 'WAIT_FOR_ME'
+  | 'KEEP_SILENT'
+  | 'WATCH_SNITCH'
+  | 'NEED_FUNDS_HELP'
+  | 'COVER_SHAKEDOWN'
+  | 'PLAN_BREAKOUT'
+  | 'PAY_DEBT_NOW'
+
+export type MpDilemmaId =
+  | 'DILEMMA_INTERROGATION_00'
+  | 'DILEMMA_SHAKEDOWN'
+  | 'DILEMMA_BLOOD_DEBT'
+  | 'DILEMMA_RIOT_CELL'
+  | 'DILEMMA_ESCAPE_PACT'
+
+export type MpTransferAction = 'GIFT_FUNDS' | 'SMUGGLE_MEDS' | 'EXTORT_CELLMATE'
+export type MpOutsideAction = 'SEND_CARE_PACK' | 'SMUGGLE_CONTRABAND' | 'RAID_STASH'
+
+export interface MpDilemmaOption {
+  id: string
+  label: string
+  hint: string
+}
+
+export interface MpSharedDilemmaView {
+  id: MpDilemmaId
+  month: number
+  kicker: string
+  title: string
+  description: string
+  options: MpDilemmaOption[]
+  readyCount: number
+  totalCount: number
+  waitingNames: string[]
+  myChoice: string | null
+}
+
+export interface MpCaseBrief {
+  kicker: string
+  title: string
+  synopsis: string
+  stakes: string
+}
+
+export interface MpRoomStoryView {
+  caseBrief: MpCaseBrief
+  interrogationResolved: boolean
+  roomAlert: string | null
+  activeDilemma: MpSharedDilemmaView | null
+  canTransferThisMonth: boolean
+  canActOutsideThisMonth: boolean
+}
 
 export interface MpStats {
   health: number
@@ -127,6 +178,7 @@ export interface MpRoomStateResponse {
   players: PublicPlayerView[]
   myPrivate: PrivatePlayerView
   recentChats: MpMessageView[]
+  storyState?: MpRoomStoryView
 }
 
 export class MultiplayerApiError extends Error {
@@ -392,4 +444,57 @@ export async function voteKickMpPlayer(
     throw new MultiplayerApiError(502, 'INVALID_RESPONSE', 'Phản hồi bỏ phiếu không hợp lệ.')
   }
   return result
+}
+
+export function submitMpDilemmaChoice(
+  roomRef: string,
+  playerToken: string,
+  choiceId: string,
+  options?: MpApiOptions,
+): Promise<{ ok: true; dilemmaId: MpDilemmaId; choiceId: string; resolved: boolean; roomAlert?: string }> {
+  return mpRequest<{ ok: true; dilemmaId: MpDilemmaId; choiceId: string; resolved: boolean; roomAlert?: string }>(
+    `/rooms/${encodeURIComponent(roomRef)}/dilemma`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
+      body: JSON.stringify({ choiceId }),
+    },
+    options,
+  )
+}
+
+export function transferMpResource(
+  roomRef: string,
+  playerToken: string,
+  targetPlayerId: string,
+  action: MpTransferAction,
+  options?: MpApiOptions,
+): Promise<{ ok: true; action: MpTransferAction; targetPlayerId: string; summary: string }> {
+  return mpRequest<{ ok: true; action: MpTransferAction; targetPlayerId: string; summary: string }>(
+    `/rooms/${encodeURIComponent(roomRef)}/transfer`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
+      body: JSON.stringify({ targetPlayerId, action }),
+    },
+    options,
+  )
+}
+
+export function performMpOutsideAction(
+  roomRef: string,
+  playerToken: string,
+  action: MpOutsideAction,
+  targetPlayerId?: string | null,
+  options?: MpApiOptions,
+): Promise<{ ok: true; action: MpOutsideAction; roomAlert: string }> {
+  return mpRequest<{ ok: true; action: MpOutsideAction; roomAlert: string }>(
+    `/rooms/${encodeURIComponent(roomRef)}/outside`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
+      body: JSON.stringify({ action, ...(targetPlayerId ? { targetPlayerId } : {}) }),
+    },
+    options,
+  )
 }

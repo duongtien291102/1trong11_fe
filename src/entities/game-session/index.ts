@@ -23,7 +23,7 @@ export {
 } from './model/catalog'
 export { purchaseAllowed, phaseOf, clamp, getDominantArchetype, defaultArchetypeScores, defaultAutoCanteen, countrySpecialtyPurchases } from './model/rules'
 export { endingLabel, isPeacemaker, resolveNpcPolicy } from './model/engine'
-export { choiceActualCost } from './model/events'
+export { choiceActualCost, choiceUnlocked } from './model/events'
 export { factFor } from './model/facts'
 export { formatFunds } from './model/currency'
 export { fetchCatalog, fetchRemoteSave, pushRemoteSave, getClientSaveId } from './api/gameApi'
@@ -41,6 +41,9 @@ export {
   setMpSharedSpeed,
   sendMpQuickChat,
   voteKickMpPlayer,
+  submitMpDilemmaChoice,
+  transferMpResource,
+  performMpOutsideAction,
 } from './api/multiplayerApi'
 export type {
   MpRoomView,
@@ -52,6 +55,13 @@ export type {
   MpSpeed,
   QuickChatCode,
   PresenceStatus,
+  MpDilemmaId,
+  MpDilemmaOption,
+  MpSharedDilemmaView,
+  MpCaseBrief,
+  MpRoomStoryView,
+  MpTransferAction,
+  MpOutsideAction,
 } from './api/multiplayerApi'
 export {
   savePlayerToken,
@@ -74,7 +84,7 @@ export {
 export { hydrateCatalog } from './model/catalog'
 export { flattenCountry } from './model/normalize'
 export { migrateSaveGame, migrateSaveGame_v2_3_to_v2_4, saveKey, metaKey } from './model/storage'
-export { defaultMeta } from './model/spawn'
+export { defaultMeta, formatCastText } from './model/spawn'
 export type {
   Run,
   Actor,
@@ -92,6 +102,9 @@ export type {
   Meta,
   Archetype,
   ArchetypeScores,
+  ChoiceArchetypeRequirement,
+  CrimeCategory,
+  PrisonCast,
   ReflectionMilestone,
   AutoCanteenSettings,
 } from './model/types'

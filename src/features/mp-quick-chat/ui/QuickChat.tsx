@@ -12,6 +12,12 @@ const phrases = {
   I_PICK_LAY_LOW: 'Tôi chọn nằm im',
   I_AM_AFK: 'Tôi tạm vắng',
   WAIT_FOR_ME: 'Chờ tôi',
+  KEEP_SILENT: 'Ngậm miệng giữ luật, đừng đứa nào khai!',
+  WATCH_SNITCH: 'Trong buồng có mùi chim mồi phản bội...',
+  NEED_FUNDS_HELP: 'Đang nguy kịch máu/tiền, cứu tao tháng này!',
+  COVER_SHAKEDOWN: 'Có biến khám buồng, bọc lót cho nhau!',
+  PLAN_BREAKOUT: 'Đêm nay mở nắp cống — đi chung hay ở lại?',
+  PAY_DEBT_NOW: 'Nợ máu tới hạn rồi, sòng phẳng đi!',
 } satisfies Record<QuickChatCode, string>
 
 const buttons = Object.entries(phrases) as [QuickChatCode, string][]
@@ -31,9 +37,9 @@ export function QuickChat({ state, token }: { state: MpRoomStateResponse; token:
     try {
       await sendMpQuickChat(state.room.id, token, code)
       setFeedback(`Đã gửi “${phrases[code]}”.`)
-    } catch {
+    } catch (err) {
       setFailed(true)
-      setFeedback('Gửi tin không thành công. Chọn lại câu để thử lại.')
+      setFeedback(err instanceof Error && err.message ? err.message : 'Gửi tin không thành công. Chọn lại câu để thử lại.')
     } finally {
       setSending(false)
     }
@@ -41,7 +47,7 @@ export function QuickChat({ state, token }: { state: MpRoomStateResponse; token:
 
   return (
     <section className="card mp-card" aria-labelledby="mp-chat-title">
-      <h2 id="mp-chat-title">Chat nhanh</h2>
+      <h2 id="mp-chat-title">Ám hiệu &amp; Chat nhanh buồng giam</h2>
       {canSend && <div className="mp-actions mp-chat-buttons" aria-label="Chọn câu để gửi" role="group">
         {buttons.map(([code, label]) => (
           <button key={code} type="button" aria-disabled={sending} onClick={() => void send(code)}>{label}</button>

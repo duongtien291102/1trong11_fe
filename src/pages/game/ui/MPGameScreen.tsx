@@ -24,14 +24,19 @@ import {
   purchaseRiskChance,
   purchases,
   purchasesForCountry,
+  performMpOutsideAction,
   setMpIntendedStance,
   setMpSharedSpeed,
   stanceNames,
   statNames,
+  submitMpDilemmaChoice,
+  transferMpResource,
+  type MpOutsideAction,
   type MpRoomStateResponse,
   type MpSpeed,
   type Purchase,
   type PurchaseCategory,
+  type MpTransferAction,
   type Stance,
 } from '../../../entities/game-session'
 import { QuickChat } from '../../../features/mp-quick-chat'
@@ -94,6 +99,10 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
   const [buying, setBuying] = useState(false)
   const [canteenOpen, setCanteenOpen] = useState(false)
   const [canteenTab, setCanteenTab] = useState<PurchaseCategory>('canteen')
+  const [dilemmaBusy, setDilemmaBusy] = useState(false)
+  const [transferBusy, setTransferBusy] = useState(false)
+  const [outsideBusy, setOutsideBusy] = useState(false)
+  const [targetCellmateId, setTargetCellmateId] = useState<string>('')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -261,6 +270,64 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
     }
   }
 
+  async function handleDilemmaPick(choiceId: string) {
+    if (dilemmaBusy || me.status !== 'in_prison') return
+    setDilemmaBusy(true)
+    setError('')
+    try {
+      const res = await submitMpDilemmaChoice(room.id, token, choiceId)
+      setNotice(
+        res.resolved
+          ? (res.roomAlert ?? 'Biến cố cả buồng đã ngã ngũ!')
+          : 'Đã niêm phong lựa chọn mật — đang chờ đồng phạm còn lại.',
+      )
+      const refreshed = await getMpRoom(room.id, token)
+      setState(prev => ({ ...refreshed, room: preserveSpeed(refreshed.room, prev.room) }))
+    } catch (err) {
+      setError(err instanceof MultiplayerApiError ? err.message : 'Không chốt được lựa chọn biến cố.')
+    } finally {
+      setDilemmaBusy(false)
+    }
+  }
+
+  async function handleInmateTransfer(action: MpTransferAction) {
+    const activeOthers = state.players.filter(p => p.id !== me.id && p.status === 'in_prison')
+    const chosenTarget = activeOthers.find(p => p.id === targetCellmateId)?.id ?? activeOthers[0]?.id
+    if (!chosenTarget || transferBusy) return
+    setTransferBusy(true)
+    setError('')
+    try {
+      const res = await transferMpResource(room.id, token, chosenTarget, action)
+      setNotice(res.summary)
+      const refreshed = await getMpRoom(room.id, token)
+      setState(prev => ({ ...refreshed, room: preserveSpeed(refreshed.room, prev.room) }))
+    } catch (err) {
+      setError(err instanceof MultiplayerApiError ? err.message : 'Giao dịch nội bộ thất bại.')
+    } finally {
+      setTransferBusy(false)
+    }
+  }
+
+  async function handleOutsideAction(action: MpOutsideAction) {
+    const activeInmates = state.players.filter(p => p.status === 'in_prison')
+    const chosenTarget =
+      action === 'RAID_STASH' ? null : (activeInmates.find(p => p.id === targetCellmateId)?.id ?? activeInmates[0]?.id)
+    if (action !== 'RAID_STASH' && !chosenTarget) return
+    if (outsideBusy) return
+    setOutsideBusy(true)
+    setError('')
+    try {
+      const res = await performMpOutsideAction(room.id, token, action, chosenTarget)
+      setNotice(res.roomAlert)
+      const refreshed = await getMpRoom(room.id, token)
+      setState(prev => ({ ...refreshed, room: preserveSpeed(refreshed.room, prev.room) }))
+    } catch (err) {
+      setError(err instanceof MultiplayerApiError ? err.message : 'Thao tác hậu phương thất bại.')
+    } finally {
+      setOutsideBusy(false)
+    }
+  }
+
   async function handleExit() {
     if (room.status === 'playing' && me.status === 'in_prison') {
       try {
@@ -306,6 +373,9 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
   const sharedBonusDisplay = getSharedStanceBonusDisplay(state.players)
   const speedAuthor = getSpeedLastUpdatedBy(room, state.players, me.id)
   const readiness = getTurnReadiness(state.players)
+  const story = state.storyState
+  const activeCellmates = state.players.filter(p => p.id !== me.id && p.status === 'in_prison')
+  const selectedCellmateId = activeCellmates.find(p => p.id === targetCellmateId)?.id ?? activeCellmates[0]?.id ?? ''
   const spentThisMonth = (me.spentMonth ?? -1) === me.currentMonth
   const visibleCategories: PurchaseCategory[] = me.hasInmateContact ? CATEGORIES : ['canteen', 'black_market']
   const effectiveTab: PurchaseCategory = visibleCategories.includes(canteenTab) ? canteenTab : 'canteen'
@@ -374,9 +444,60 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
 
       {error && <div className="mp-banner" role="alert">{error}</div>}
       {notice && <div className="mp-note" role="status" style={{ padding: '0 1.5rem' }}>{notice}</div>}
+      {story?.roomAlert && (
+        <div className="mp-story-alert" role="status">
+          <strong>Diễn biến buồng giam:</strong> {story.roomAlert}
+        </div>
+      )}
 
       <div className="mp-game-grid">
         <section className="stack">
+          {story?.caseBrief && (
+            <details className="card mp-brief-card" open={me.currentMonth <= 1}>
+              <summary>
+                <span>{story.caseBrief.title}</span>
+                {me.isSnitch && <span className="mp-snitch-pill">Dấu mật: Kẻ chỉ điểm</span>}
+              </summary>
+              <p className="mp-brief-kicker">{story.caseBrief.kicker}</p>
+              <p>{story.caseBrief.synopsis}</p>
+              <p className="mp-brief-stakes"><strong>Thế giằng co:</strong> {story.caseBrief.stakes}</p>
+            </details>
+          )}
+
+          {story?.activeDilemma && me.status === 'in_prison' && (
+            <section className="card mp-dilemma-card" aria-labelledby="mp-dilemma-title">
+              <span className="intake-kicker">{story.activeDilemma.kicker}</span>
+              <h2 id="mp-dilemma-title">{story.activeDilemma.title}</h2>
+              <p className="mp-dilemma-desc">{story.activeDilemma.description}</p>
+              <div className="mp-dilemma-progress" role="status">
+                Phiếu kín đã chốt: <strong>{story.activeDilemma.readyCount}/{story.activeDilemma.totalCount}</strong>
+                {story.activeDilemma.waitingNames.length > 0 && (
+                  <span> · Đang chờ {story.activeDilemma.waitingNames.join(', ')}</span>
+                )}
+              </div>
+              {story.activeDilemma.myChoice ? (
+                <p className="mp-note" role="status">
+                  Lựa chọn bí mật của bạn đã được niêm phong. Hệ quả sẽ công bố khi cả buồng chốt đủ.
+                </p>
+              ) : (
+                <div className="mp-dilemma-options">
+                  {story.activeDilemma.options.map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className="choice-btn"
+                      disabled={dilemmaBusy}
+                      onClick={() => void handleDilemmaPick(opt.id)}
+                    >
+                      <strong>{opt.label}</strong>
+                      <small>{opt.hint}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
           {/* Stats Card — matching Single-Player meters */}
           <div className="card">
             <div className="focus-head" style={{ marginBottom: '.6rem' }}>
@@ -419,7 +540,63 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
               </span>
             </div>
             {me.status !== 'in_prison' ? (
-              <p>Trạng thái hiện tại: <strong>{me.status}</strong>. Đang chờ các thành viên còn lại hoàn tất.</p>
+              me.status === 'released' || me.status === 'escaped' ? (
+                <div className="mp-outside-panel">
+                  <p>
+                    Bạn đã bước ra khỏi song sắt trước đồng bọn. Mỗi tháng bạn có thể tác động ngược vào buồng giam hoặc độc chiếm quỹ đen chung:
+                  </p>
+                  {activeCellmates.length > 0 && (
+                    <label className="mp-target-picker">
+                      <span>Đồng phạm mục tiêu trong trại:</span>
+                      <select
+                        value={selectedCellmateId}
+                        onChange={e => setTargetCellmateId(e.target.value)}
+                        disabled={!story?.canActOutsideThisMonth || outsideBusy}
+                      >
+                        {activeCellmates.map(c => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} (SK: {c.health} · UT: {c.respect})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <div className="mp-dilemma-options">
+                    <button
+                      type="button"
+                      className="choice-btn"
+                      disabled={!story?.canActOutsideThisMonth || outsideBusy || me.stats.funds < 30}
+                      onClick={() => void handleOutsideAction('SEND_CARE_PACK')}
+                    >
+                      <strong>Gửi quà &amp; tiền tiếp tế hợp pháp (−30 Funds)</strong>
+                      <small>Đồng phạm được chọn nhận +45 Funds lưu ký và +8 Tinh thần.</small>
+                    </button>
+                    <button
+                      type="button"
+                      className="choice-btn"
+                      disabled={!story?.canActOutsideThisMonth || outsideBusy}
+                      onClick={() => void handleOutsideAction('SMUGGLE_CONTRABAND')}
+                    >
+                      <strong>Tuồn gói hàng lậu vượt tường rào</strong>
+                      <small>70% trót lọt (+90 Funds, +6 Uy tín cho bạn tù); 30% bị chó nghiệp vụ tóm (+1 vi phạm cho người nhận)!</small>
+                    </button>
+                    <button
+                      type="button"
+                      className="choice-btn"
+                      disabled={!story?.canActOutsideThisMonth || outsideBusy}
+                      onClick={() => void handleOutsideAction('RAID_STASH')}
+                    >
+                      <strong>Đào trộm sạch quỹ đen chung ngoài đời (+150 Funds)</strong>
+                      <small>Đâm sau lưng tất cả đồng phạm còn trong trại (mỗi người bị −25 Funds và −14 Tinh thần)!</small>
+                    </button>
+                  </div>
+                  {!story?.canActOutsideThisMonth && (
+                    <p className="mp-note">Đã hành động trong tháng này — chờ đồng phạm trong trại qua tháng tiếp theo.</p>
+                  )}
+                </div>
+              ) : (
+                <p>Trạng thái hiện tại: <strong>{me.status}</strong>. Đang chờ các thành viên còn lại hoàn tất.</p>
+              )
             ) : (
               <>
                 <div className="pill-row">
@@ -429,7 +606,7 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
                       type="button"
                       className={`stance-pill${selectedStance === s ? ' active' : ''}`}
                       aria-pressed={selectedStance === s}
-                      disabled={me.committedStance !== null || submitting || Boolean(pendingEvent)}
+                      disabled={me.committedStance !== null || submitting || Boolean(pendingEvent) || Boolean(story?.activeDilemma)}
                       onClick={() => void handlePickStance(s)}
                     >
                       {stanceNames[s]}
@@ -440,7 +617,7 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
                   <button
                     type="button"
                     className="primary"
-                    disabled={!selectedStance || me.committedStance !== null || submitting || Boolean(pendingEvent)}
+                    disabled={!selectedStance || me.committedStance !== null || submitting || Boolean(pendingEvent) || Boolean(story?.activeDilemma)}
                     onClick={() => void handleCommit()}
                   >
                     {me.committedStance !== null
@@ -463,6 +640,54 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
               </>
             )}
           </div>
+
+          {me.status === 'in_prison' && activeCellmates.length > 0 && (
+            <div className="card mp-transfer-card">
+              <h2>Giao dịch ngầm &amp; Luật buồng giam (1 lần/tháng)</h2>
+              <label className="mp-target-picker">
+                <span>Chọn bạn cùng buồng:</span>
+                <select
+                  value={selectedCellmateId}
+                  onChange={e => setTargetCellmateId(e.target.value)}
+                  disabled={!story?.canTransferThisMonth || transferBusy}
+                >
+                  {activeCellmates.map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} (SK: {c.health} · UT: {c.respect})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="mp-actions">
+                <button
+                  type="button"
+                  disabled={!story?.canTransferThisMonth || transferBusy || me.stats.funds < 40}
+                  onClick={() => void handleInmateTransfer('GIFT_FUNDS')}
+                >
+                  Tuồn 35 Funds (−40 Funds)
+                </button>
+                <button
+                  type="button"
+                  disabled={!story?.canTransferThisMonth || transferBusy || me.stats.funds < 45}
+                  onClick={() => void handleInmateTransfer('SMUGGLE_MEDS')}
+                >
+                  Cứu thuốc lậu +12 SK (−45 Funds)
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    !story?.canTransferThisMonth ||
+                    transferBusy ||
+                    me.stats.respect < ((activeCellmates.find(c => c.id === selectedCellmateId)?.respect ?? 999) + 10)
+                  }
+                  title="Đòi hỏi Uy tín của bạn cao hơn đối phương ít nhất 10 điểm"
+                  onClick={() => void handleInmateTransfer('EXTORT_CELLMATE')}
+                >
+                  Trấn lột +30 Funds (UT vượt ≥ 10)
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Long-form Event & Story Journal — matching Single-Player EventFeed */}
           <div className="card">

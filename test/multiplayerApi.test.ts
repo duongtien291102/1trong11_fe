@@ -6,9 +6,12 @@ import {
   createMpRoom,
   getMpRoom,
   joinMpRoom,
+  performMpOutsideAction,
   sendMpQuickChat,
   setMpIntendedStance,
   setMpSharedSpeed,
+  submitMpDilemmaChoice,
+  transferMpResource,
   voteKickMpPlayer,
 } from '../src/entities/game-session/api/multiplayerApi.ts'
 
@@ -173,4 +176,53 @@ test('mpRequest throws MultiplayerApiError on HTTP error JSON and non-JSON respo
     () => createMpRoom({ hostName: 'A' }, { baseUrl: '/api/mp', fetchImpl: err500 }),
     err => err instanceof MultiplayerApiError && err.status === 502 && err.code === 'INTERNAL',
   )
+})
+
+test('submitMpDilemmaChoice, transferMpResource, performMpOutsideAction, and 18+ quickchat send expected payloads', async () => {
+  const calls: Array<{ url: string; method: string; body: unknown; token: string | null }> = []
+  const mkFetch = (data: unknown): typeof fetch => async (url, init) => {
+    calls.push({
+      url: String(url),
+      method: init?.method ?? 'GET',
+      body: init?.body ? JSON.parse(String(init.body)) : null,
+      token: new Headers(init?.headers).get('X-Player-Token'),
+    })
+    return jsonResponse(200, { ok: true, data })
+  }
+
+  const qc = await sendMpQuickChat('room-1', 'tok-1', 'KEEP_SILENT', {
+    baseUrl: '/api/mp',
+    fetchImpl: mkFetch({ ok: true, messageId: 'm-2', presetCode: 'KEEP_SILENT' }),
+  })
+  assert.equal(qc.presetCode, 'KEEP_SILENT')
+
+  const dil = await submitMpDilemmaChoice('room-1', 'tok-1', 'SILENT', {
+    baseUrl: '/api/mp',
+    fetchImpl: mkFetch({ ok: true, dilemmaId: 'DILEMMA_INTERROGATION_00', choiceId: 'SILENT', resolved: true, roomAlert: 'OK' }),
+  })
+  assert.equal(dil.resolved, true)
+
+  const xfer = await transferMpResource('room-1', 'tok-1', 'p-2', 'GIFT_FUNDS', {
+    baseUrl: '/api/mp',
+    fetchImpl: mkFetch({ ok: true, action: 'GIFT_FUNDS', targetPlayerId: 'p-2', summary: 'Sent' }),
+  })
+  assert.equal(xfer.action, 'GIFT_FUNDS')
+
+  const outTarget = await performMpOutsideAction('room-1', 'tok-1', 'SEND_CARE_PACK', 'p-2', {
+    baseUrl: '/api/mp',
+    fetchImpl: mkFetch({ ok: true, action: 'SEND_CARE_PACK', roomAlert: 'Care pack' }),
+  })
+  assert.equal(outTarget.action, 'SEND_CARE_PACK')
+
+  const outRaid = await performMpOutsideAction('room-1', 'tok-1', 'RAID_STASH', null, {
+    baseUrl: '/api/mp',
+    fetchImpl: mkFetch({ ok: true, action: 'RAID_STASH', roomAlert: 'Raided' }),
+  })
+  assert.equal(outRaid.action, 'RAID_STASH')
+
+  assert.deepEqual(calls[0], { url: '/api/mp/rooms/room-1/quickchat', method: 'POST', body: { presetCode: 'KEEP_SILENT' }, token: 'tok-1' })
+  assert.deepEqual(calls[1], { url: '/api/mp/rooms/room-1/dilemma', method: 'POST', body: { choiceId: 'SILENT' }, token: 'tok-1' })
+  assert.deepEqual(calls[2], { url: '/api/mp/rooms/room-1/transfer', method: 'POST', body: { targetPlayerId: 'p-2', action: 'GIFT_FUNDS' }, token: 'tok-1' })
+  assert.deepEqual(calls[3], { url: '/api/mp/rooms/room-1/outside', method: 'POST', body: { action: 'SEND_CARE_PACK', targetPlayerId: 'p-2' }, token: 'tok-1' })
+  assert.deepEqual(calls[4], { url: '/api/mp/rooms/room-1/outside', method: 'POST', body: { action: 'RAID_STASH' }, token: 'tok-1' })
 })

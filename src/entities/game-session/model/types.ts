@@ -60,6 +60,20 @@ export type ConsequenceTagId =
   | 'FAMILY_ALIENATED'
   | 'FORMER_GANG_MEMBER'
 
+export type CrimeCategory =
+  | 'WHITE_COLLAR'
+  | 'CYBER'
+  | 'PROPERTY'
+  | 'VIOLENT'
+  | 'NARCOTICS'
+  | 'ORGANIZED_SPECIAL'
+
+export interface PrisonCast {
+  cellBoss: string
+  cellmate: string
+  guard: string
+}
+
 export interface ConsequenceTagDefinition {
   id: ConsequenceTagId
   name: string
@@ -110,6 +124,7 @@ export interface Actor {
   archetypeScores: ArchetypeScores
   rngState?: RNGState
   tags?: PlayerTagState[]
+  cast?: PrisonCast
 }
 export type ReflectionMilestone = 'INTAKE' | 'MONTH_3' | 'RELEASE'
 export interface AutoCanteenSettings {
@@ -150,10 +165,16 @@ export interface ChoiceTagDelta {
   remove?: ConsequenceTagId[]
   intensity?: 1 | 2 | 3
 }
+export interface ChoiceArchetypeRequirement {
+  archetype: Archetype
+  minScore: number
+}
+
 export interface Choice {
   text: string
   log: string
   dynamicCost?: boolean
+  requireArchetype?: ChoiceArchetypeRequirement
   archetypeDelta?: Partial<ArchetypeScores>
   logByArchetype?: Partial<Record<Archetype, string>>
   tags?: ChoiceTagDelta

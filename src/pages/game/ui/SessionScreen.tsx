@@ -263,6 +263,13 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
                   const dom = getDominantArchetype(p.archetypeScores)
                   return dom ? <div><dt>Thiên hướng</dt><dd>{archetypeLabels[dom]}</dd></div> : null
                 })()}
+                {p.cast && p.status === 'IN_PRISON' && (
+                  <>
+                    <div><dt>Cầm đầu khu</dt><dd>{p.cast.cellBoss}</dd></div>
+                    <div><dt>Cùng buồng</dt><dd>{p.cast.cellmate}</dd></div>
+                    <div><dt>Quản giáo</dt><dd>{p.cast.guard}</dd></div>
+                  </>
+                )}
               </dl>
             </section>
 
