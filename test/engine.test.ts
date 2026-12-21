@@ -90,8 +90,7 @@ test('each elapsed month records actual changes once, including quiet months aft
   assert.equal(outside.month, 2)
   assert.equal(outside.title, 'Tháng 13 sau mãn hạn')
   assert.ok(outside.text.includes('13/36'))
-  assert.ok(outside.text.includes('âm 1 tháng'))
-  assert.ok(outside.text.includes('Cả năm chỉ số giữ nguyên'))
+  assert.ok(!outside.text.includes('Cả năm chỉ số giữ nguyên'))
 })
 
 test('canonical v2.4 catalog integrity', () => {

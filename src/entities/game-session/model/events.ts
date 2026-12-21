@@ -98,7 +98,11 @@ export function selectEvent(
   const mandatory = pool.filter(e => {
     if (e.priority !== 'MANDATORY') return false
     if (e.id !== 'EVT_SNITCH_EXPOSED' && e.id !== 'EVT_SNITCH_EXPOSED_NON_GANG') return true
-    const rollChance = hasActiveTag(a, 'SNITCH_KNOWN', month) ? .25 : .08
+    const bossRel = a.relationships?.cellBoss ?? 0
+    const baseRoll = hasActiveTag(a, 'SNITCH_KNOWN', month) ? .25 : .08
+    const stanceMul = stance === 'LAY_LOW' ? .6 : stance === 'SOCIALIZE' ? 1.35 : 1
+    const relMod = bossRel <= -3 ? .08 : bossRel >= 4 ? -.05 : 0
+    const rollChance = clamp(baseRoll * stanceMul + relMod, .02, .65)
     return (a.countryId === 'US' || a.countryId === 'SV' || a.stats.respect < 45) && random(a) < rollChance
   })
   if (mandatory.length) {

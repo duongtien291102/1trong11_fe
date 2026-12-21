@@ -256,7 +256,7 @@ function applyStance(a: Actor, stance: Stance) {
   switch (stance) {
     case 'HARD_LABOR':
       changeStats(a,{rehab:2,funds:15,health:-2})
-      changePressures(a, { illness: 4 })
+      changePressures(a, { illness: 2 })
       break
     case 'TRAIN_STUDY': {
       const extra = a.stats.funds >= 10
@@ -293,7 +293,25 @@ export function prisonMonth(a: Actor, stance: Stance, first: boolean, log: (mess
     changeStats(a,{sanity:-4, health:-2})
   } else applyStance(a,stance)
   if (a.stats.health <= 0) return
-  if (a.stats.respect < 20 && random(a) < .1) { changeStats(a,{health:-5,sanity:-5}); log('Bị bắt nạt trong tháng.') }
+  const rel = a.relationships
+  const bossRel = rel?.cellBoss ?? 0
+  const mateRel = rel?.cellmate ?? 0
+  const guardRel = rel?.guard ?? 0
+  // Cellmate daily relationship impact
+  if (mateRel >= 5) changeStats(a, { sanity: 1 })
+  else if (mateRel <= -5) changePressures(a, { tension: 4 })
+  // Bullying check modified by cellBoss relationship
+  const bullyBase = a.stats.respect < 20 ? 0.1 : 0
+  const bullyRisk = bossRel >= 5 ? 0 : bossRel <= -5 ? bullyBase + 0.08 : bullyBase
+  if (bullyRisk > 0 && random(a) < bullyRisk) {
+    changeStats(a, { health: -5, sanity: -5 })
+    log(bossRel <= -5 ? 'Bị đàn em của cầm đầu khu chặn đánh trong tháng.' : 'Bị bắt nạt trong tháng.')
+  }
+  // Gang obligation: high gangTier players cannot stay completely passive without friction
+  if (tuning.features.hasGangs && a.flags.gangTier >= 2 && !confined && (stance === 'LAY_LOW' || stance === 'TRAIN_STUDY')) {
+    changeStats(a, { respect: -2 })
+    changePressures(a, { tension: 4 })
+  }
   if (a.stats.respect >= 80 && tuning.features.hasGangs) changeStats(a,{funds:15,rehab:-2})
   if (a.stats.respect >= 60 && a.stats.rehab >= 60) changeStats(a,{rehab:2})
   if (originalStrikes === a.flags.strikes && ++a.cleanMonths >= 12) {
@@ -301,7 +319,8 @@ export function prisonMonth(a: Actor, stance: Stance, first: boolean, log: (mess
     a.cleanMonths = 0
   }
   if (a.stats.health <= 0 || !a.sentenceRemaining || a.served % 12 || a.totalReductionsCount >= 2 || confined || a.flags.solitaryMonths || a.served / a.sentenceTotal < tuning.minSentenceRatioForReview) return
-  const probability = clamp((a.stats.rehab - 50) / 100 * tuning.sentenceReviewMod - a.flags.strikes * .25 + a.lawyerBonus,0,.85)
+  const guardMod = clamp(guardRel * 0.02, -0.1, 0.1)
+  const probability = clamp((a.stats.rehab - 50) / 100 * tuning.sentenceReviewMod - a.flags.strikes * .25 + a.lawyerBonus + guardMod,0,.85)
   a.lawyerBonus = 0
   if (random(a) < probability) {
     const reduction = reduceSentence(a, 15 + random(a) * 15)
@@ -315,8 +334,41 @@ export function assess(a: Actor) {
   if (a.served > 120 && country(a.countryId).gameplayTuning.features.hasGangs && a.stats.respect >= 90 && a.flags.gangTier === 3 && a.flags.solitaryMonths === 0) a.status = 'KINGPIN'
   else if (a.sentenceRemaining === 0) a.status = 'RELEASED'
 }
-export function outsideMonth(a: Actor) {
+const LIVING_COST: Record<Actor['countryId'], number> = {
+  NO: 15,
+  VN: 15,
+  SV: 20,
+  US: 25,
+}
+
+export function outsideMonth(a: Actor, stance?: Stance, log?: (message: string) => void) {
   a.postMonth++
+  if (stance) {
+    const tags = a.tags ?? []
+    const hasTag = (id: string) => tags.some(t => t.id === id && (t.expiresAt === null || t.expiresAt > a.served + a.postMonth))
+    const livingCost = LIVING_COST[a.countryId] ?? 20
+    const hasFamily = a.flags.familySupport >= 2 && !hasTag('FAMILY_ALIENATED')
+
+    if (stance === 'HARD_LABOR') {
+      changeStats(a, { funds: 35 - livingCost, health: -1, rehab: 1 })
+    } else if (stance === 'TRAIN_STUDY') {
+      const baseIncome = 20 + (a.stats.rehab >= 60 ? 18 : 0) + (hasTag('REFORM_EDUCATED') ? 15 : 0) - (hasTag('VIOLENT_REPUTATION') ? 10 : 0)
+      changeStats(a, { funds: baseIncome - livingCost, rehab: 2, sanity: 1 })
+    } else if (stance === 'SOCIALIZE') {
+      changeStats(a, { funds: 65 - livingCost, rehab: -2, respect: 1 })
+      const arrestChance = 0.08 * country(a.countryId).gameplayTuning.recidivismGameplayChance
+      if (random(a) < arrestChance) {
+        a.status = 'RECIDIVIST'
+        log?.('Dính lại đường dây làm ăn xám khi đang quản chế — bị bắt tái phạm.')
+        return
+      }
+    } else {
+      // LAY_LOW: quiet recovery, lower rent with family support (never magic profit)
+      const rent = hasFamily ? Math.round(livingCost * 0.7) : livingCost
+      changeStats(a, { funds: (hasFamily ? 10 : 8) - rent, health: 2, sanity: 2 })
+    }
+  }
+
   a.debtMonths = a.stats.funds < 0 ? a.debtMonths + 1 : 0
   if (a.debtMonths === 3) {
     a.debtMonths = 0

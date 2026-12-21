@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { country, formatFunds, gameSession, stanceNames, type CountryId, type Stance } from '../../../entities/game-session'
 import { CanteenActions } from './CanteenActions'
@@ -17,6 +17,28 @@ function stanceShortEffect(stance: Stance, countryId: CountryId): string {
   }
 }
 
+const postReleaseNames: Record<Stance, string> = {
+  HARD_LABOR: 'Làm thuê tự do',
+  TRAIN_STUDY: 'Việc chính ngạch / Học nghề',
+  SOCIALIZE: 'Làm ăn xám',
+  LAY_LOW: 'Tĩnh dưỡng / Gia đình',
+}
+
+function postReleaseShortEffect(stance: Stance, countryId: CountryId): string {
+  const rent = countryId === 'US' ? 25 : countryId === 'SV' ? 20 : 15
+  switch (stance) {
+    case 'HARD_LABOR':
+      return `Thu nhập ổn (${formatFunds(35 - rent, countryId, { signed: true })}/th) · −1 SK · +1 Cải tạo`
+    case 'TRAIN_STUDY':
+      return `Theo Cải tạo & chứng chỉ nghề · +2 Cải tạo · +1 Tinh thần`
+    case 'SOCIALIZE': {
+      const pct = Math.round(8 * country(countryId).gameplayTuning.recidivismGameplayChance * 10) / 10
+      return `Tiền nhanh (${formatFunds(65 - rent, countryId, { signed: true })}/th) · Rủi ro ${pct}%/th bị bắt tái phạm`
+    }
+    case 'LAY_LOW':
+      return '+2 Sức khỏe · +2 Tinh thần · Giảm tiền trọ nếu còn gia đình'
+  }
+}
 const phaseLabel: Record<string, string> = {
   EARLY: 'Giai đoạn đầu',
   MID: 'Giai đoạn giữa',
@@ -29,33 +51,55 @@ const stanceList: Stance[] = ['HARD_LABOR', 'TRAIN_STUDY', 'SOCIALIZE', 'LAY_LOW
 export function MonthlyFocusCard() {
   const run = useStore(gameSession, s => s.run)
   const [showCanteen, setShowCanteen] = useState(false)
+  const wasRunningRef = useRef(false)
+
+  const openCanteen = useCallback(() => {
+    wasRunningRef.current = gameSession.getState().status === 'running'
+    if (wasRunningRef.current) {
+      gameSession.getState().pause()
+    }
+    setShowCanteen(true)
+  }, [])
+
+  const closeCanteen = useCallback(() => {
+    setShowCanteen(false)
+    if (wasRunningRef.current) {
+      wasRunningRef.current = false
+      const cur = gameSession.getState().run
+      if (cur && !cur.ending && !cur.pending && !cur.pendingReflection) {
+        gameSession.getState().play()
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!showCanteen) return
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') setShowCanteen(false)
+      if (e.key === 'Escape') closeCanteen()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [showCanteen])
+  }, [showCanteen, closeCanteen])
 
   if (!run) return null
   const p = run.player
   const inPrison = p.status === 'IN_PRISON'
+  const released = p.status === 'RELEASED'
   const solitary = p.flags.solitaryMonths > 0
-  const locked = !inPrison || solitary || Boolean(run.ending)
+  const locked = (!inPrison && !released) || solitary || Boolean(run.ending)
   const spentThisMonth = p.spentMonth === run.currentMonth
   const autoCanteenEnabled = Boolean(run.settings.autoCanteen?.enabled)
   const homeName = country(p.countryId).name
+  const activeLabels = released ? postReleaseNames : stanceNames
 
   let lockNote = ''
   if (solitary) lockNote = `Đang biệt giam (${p.flags.solitaryMonths} tháng còn lại): khóa toàn bộ chế độ sinh hoạt.`
-  else if (!inPrison) lockNote = 'Đã mãn hạn: chế độ sinh hoạt trong trại không còn áp dụng.'
+  else if (released) lockNote = 'Hậu mãn hạn: chọn nhịp sống tái hòa nhập hàng tháng (đã tính chi phí sinh hoạt).'
 
   return (
     <section className="card focus-card" aria-labelledby="focus-heading">
       <header className="focus-head">
-        <h2 id="focus-heading">Chế độ sinh hoạt tháng này</h2>
+        <h2 id="focus-heading">{released ? 'Nhịp sống tái hòa nhập tháng này' : 'Chế độ sinh hoạt tháng này'}</h2>
         <span className="focus-tag">CÓ THỂ ĐỔI BẤT CỨ LÚC NÀO</span>
       </header>
 
@@ -75,10 +119,10 @@ export function MonthlyFocusCard() {
               className={`stance-pill${active ? ' active' : ''}`}
               aria-pressed={active}
               disabled={locked}
-              title={p.countryId === 'SV' && stance === 'LAY_LOW' ? 'Ở El Salvador, nằm im = chết đói. Cân nhắc kỹ trước khi chọn.' : undefined}
+              title={inPrison && p.countryId === 'SV' && stance === 'LAY_LOW' ? 'Ở El Salvador, nằm im = chết đói. Cân nhắc kỹ trước khi chọn.' : undefined}
               onClick={() => gameSession.getState().setStance(stance)}
             >
-              {stanceNames[stance]}
+              {activeLabels[stance]}
             </button>
           )
         })}
@@ -86,8 +130,8 @@ export function MonthlyFocusCard() {
 
       <footer className="focus-foot">
         <div className="focus-summary">
-          <strong>{stanceNames[run.currentStance]}</strong>
-          <span>{stanceShortEffect(run.currentStance, p.countryId)}</span>
+          <strong>{activeLabels[run.currentStance]}</strong>
+          <span>{released ? postReleaseShortEffect(run.currentStance, p.countryId) : stanceShortEffect(run.currentStance, p.countryId)}</span>
         </div>
         {inPrison && (
           <button
@@ -95,7 +139,7 @@ export function MonthlyFocusCard() {
             className={`canteen-toggle${showCanteen ? ' open' : ''}`}
             aria-haspopup="dialog"
             aria-expanded={showCanteen}
-            onClick={() => setShowCanteen(true)}
+            onClick={openCanteen}
           >
             Chi tiêu · Canteen{spentThisMonth ? ' (Đã dùng)' : ''}{autoCanteenEnabled ? ' (Tự động)' : ''}
           </button>
@@ -107,7 +151,7 @@ export function MonthlyFocusCard() {
           className="canteen-backdrop"
           role="presentation"
           onClick={e => {
-            if (e.target === e.currentTarget) setShowCanteen(false)
+            if (e.target === e.currentTarget) closeCanteen()
           }}
         >
           <div
@@ -124,7 +168,7 @@ export function MonthlyFocusCard() {
                 type="button"
                 className="canteen-close"
                 aria-label="Đóng"
-                onClick={() => setShowCanteen(false)}
+                onClick={closeCanteen}
               >
                 Đóng ✕
               </button>

@@ -120,7 +120,7 @@ export function createGameSession(storage?: Storage) {
       advanceMonth() { if (get().status === 'running') update(advance,'tick') },
       setSpeed(speed) { set({speed:get().run ? autoSpeed(get().run!,speed) : speed}) },
       setStance(stance) { update(r => {
-        if (r.ending || r.player.status !== 'IN_PRISON' || r.player.flags.solitaryMonths > 0) return false
+        if (r.ending || (r.player.status !== 'IN_PRISON' && r.player.status !== 'RELEASED') || r.player.flags.solitaryMonths > 0) return false
         r.currentStance = stance
       }) },
       buy(action) { update(r => buy(r,action),'tick') },

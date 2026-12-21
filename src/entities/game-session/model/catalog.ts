@@ -81,11 +81,14 @@ export function purchasesForCountry(countryId: CountryId, category: PurchaseCate
   })
 }
 
-export function purchaseRiskChance(action: Purchase, actor: Pick<Actor, 'countryId' | 'stats'>): number {
+export function purchaseRiskChance(action: Purchase, actor: Pick<Actor, 'countryId' | 'stats' | 'relationships'>): number {
   if (action === 'inmate_intel') return actor.stats.respect < 30 ? 0.25 : 0
   const spec = purchases[action]
-  if (actor.countryId === 'SV' && spec.riskSv !== undefined) return spec.riskSv
-  return spec.riskBase ?? 0
+  const base = actor.countryId === 'SV' && spec.riskSv !== undefined ? spec.riskSv : (spec.riskBase ?? 0)
+  if (base <= 0 || spec.category !== 'black_market') return base
+  const guardRel = actor.relationships?.guard ?? 0
+  const mod = guardRel >= 4 ? -0.08 : guardRel <= -4 ? 0.08 : 0
+  return Math.max(0.05, Math.min(0.85, base + mod))
 }
 export const endings: Record<Ending,string> = {
   REHABILITATED: 'Hoàn lương', EXONERATED: 'Được minh oan', KINGPIN: 'Ông trùm trong song sắt',

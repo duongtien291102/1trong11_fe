@@ -72,7 +72,7 @@ export function npcStep(a: Actor, month: number, first: boolean) {
     }
     prisonMonth(a, stance, first, text => a.majorEvents.push({ month, title: 'Xét tiến trình', text }))
   } else {
-    outsideMonth(a)
+    outsideMonth(a, stance, text => a.majorEvents.push({ month, title: 'Tái hòa nhập', text }))
   }
   assess(a)
   applyMonthlyEvents(a, month, inSolitary ? undefined : stance)
@@ -157,7 +157,7 @@ function checkEndingStep(run: Run): SimulationPhase {
 
 function pickAutoCanteen(a: Actor, cfg: AutoCanteenSettings | undefined, month: number): Purchase | null {
   if (!cfg?.enabled || a.status !== 'IN_PRISON') return null
-  if (cfg.medicine && a.stats.health < cfg.medicineBelow && purchaseAllowed(a, 'medicine', month)) return 'medicine'
+  if (cfg.medicine && (a.stats.health < cfg.medicineBelow || (a.pressures?.illness ?? 0) >= 65) && purchaseAllowed(a, 'medicine', month)) return 'medicine'
   if (cfg.discipline && a.flags.strikes > 0 && purchaseAllowed(a, 'discipline', month)) return 'discipline'
   if (cfg.letter && a.flags.familySupport < 3 && purchaseAllowed(a, 'letter', month)) return 'letter'
   const upcomingReview =
@@ -346,14 +346,6 @@ export function resolveMonth(
     }
 
     const phase = checkEndingStep(run)
-    if (!run.ending && !run.pending) {
-      const done = run.completedReflections ?? []
-      if (action.eventId.startsWith('EVT_CELL_') && action.eventId.endsWith('_03') && !done.includes('MONTH_3')) {
-        run.pendingReflection = 'MONTH_3'
-      } else if (action.eventId === 'EVT_POST_00' && !done.includes('RELEASE')) {
-        run.pendingReflection = 'RELEASE'
-      }
-    }
     if (run.ending || run.currentMonth % 6 === 0) {
       run.comparison = structuredClone([run.player, ...run.npcs])
       run.comparisonMonth = run.currentMonth
@@ -413,7 +405,7 @@ export function resolveMonth(
       })
     }
     prisonMonth(p, run.currentStance, run.meta.isFirstRun, log)
-  } else outsideMonth(p)
+  } else outsideMonth(p, run.currentStance, log)
   assess(p)
 
   // Step 4: NPC monthly updates
@@ -422,6 +414,27 @@ export function resolveMonth(
   if (p.status === 'IN_PRISON' || p.status === 'RELEASED') {
     run.phase = phaseOf(p)
     if (prison && p.status === 'RELEASED') {
+      if (delayedTrigger) {
+        if (!run.pendingEffects) run.pendingEffects = []
+        if (delayedTrigger.event.phase === 'POST_RELEASE') {
+          run.pendingEffects.push({
+            id: `deferred-release:${delayedTrigger.event.id}:${month}`,
+            triggerMonth: month + 1,
+            effects: {},
+            sourceEventId: delayedTrigger.cause.sourceEventId,
+            triggerEventId: delayedTrigger.event.id,
+            causeText: delayedTrigger.cause.causeText,
+            originMonth: delayedTrigger.cause.originMonth,
+          })
+        } else {
+          run.eventLog.push({
+            month,
+            title: 'Khép lại chuyện trong trại',
+            text: `Bạn mãn hạn trước khi "${formatCastText(delayedTrigger.event.title, p)}" kịp xảy ra.`,
+            cause: `Hệ quả từ Tháng ${delayedTrigger.cause.originMonth}: ${delayedTrigger.cause.causeText}`,
+          })
+        }
+      }
       run.phase = 'POST_RELEASE'
       run.pending = 'EVT_POST_00'
       run.pendingEventId = 'EVT_POST_00'

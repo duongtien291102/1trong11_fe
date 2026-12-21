@@ -140,8 +140,22 @@ export async function exportSummaryPng(run: Run, format: 'mobile' | 'desktop'): 
   ctx.fillText(`Nguồn: ${srcNames}`, pad, afterFact + 8)
 
   const quote = run.finalReflection?.trim()
+  const topCause = [...run.eventLog].reverse().find(e => Boolean(e.cause))
+  let nextY = afterFact + 36
+  if (topCause) {
+    const causeBoxH = format === 'mobile' ? 92 : 64
+    ctx.fillStyle = '#fde8ec'
+    ctx.fillRect(pad, nextY, width - pad * 2, causeBoxH)
+    ctx.fillStyle = '#911c41'
+    ctx.font = '600 15px monospace'
+    ctx.fillText(`CHUỖI NHÂN QUẢ TIÊU BIỂU · THÁNG ${topCause.month}`, pad + 18, nextY + 24)
+    ctx.fillStyle = '#12252e'
+    ctx.font = '18px system-ui, sans-serif'
+    wrapText(ctx, `${topCause.cause} → ${topCause.title}`, pad + 18, nextY + 48, width - pad * 2 - 36, 22, format === 'mobile' ? 2 : 1)
+    nextY += causeBoxH + 14
+  }
   if (quote) {
-    const quoteY = afterFact + 36
+    const quoteY = nextY
     ctx.fillStyle = '#dae4e0'
     ctx.fillRect(pad, quoteY, width - pad * 2, format === 'mobile' ? 118 : 76)
     ctx.fillStyle = '#911c41'

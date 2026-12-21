@@ -108,3 +108,71 @@ test('npcStep shares tag modifiers and resolves pressure crisis consistently wit
   assert.equal(npc.pressures.illness < 80, true, 'Expected NPC illness crisis to trigger and reset pressure')
   assert.ok(npc.recentEventCooldowns['EVT_ARC_ILLNESS_CRISIS'] === 5)
 })
+
+test('pendingEffect is preserved across release month and not dropped by EVT_POST_00', () => {
+  const run = spawn('release-defer-1', { ...defaultMeta(), unlockedCountries: ['VN'] }, 'VN')
+  const content = defaultContent()
+  run.currentMonth = 59
+  run.lastResolvedMonth = 59
+  run.player.served = 59
+  run.player.sentenceTotal = 60
+  run.player.sentenceRemaining = 1
+  run.pendingEffects = [
+    {
+      id: 'post-echo-1',
+      triggerMonth: 60,
+      effects: {},
+      sourceEventId: 'EVT_ARC_BOSS_02_DEBT',
+      triggerEventId: 'EVT_ARC_POST_BOSS_DEBT',
+      causeText: 'Món nợ cũ theo ra tận ngoài đời',
+      originMonth: 10,
+    },
+  ]
+  const res = resolveMonth(run, { type: 'ADVANCE_MONTH', stance: 'LAY_LOW', month: 60 }, content)
+  assert.equal(res.success, true)
+  assert.equal(res.state.pending, 'EVT_POST_00')
+  assert.ok(
+    res.state.pendingEffects?.some(e => e.triggerEventId === 'EVT_ARC_POST_BOSS_DEBT' && e.triggerMonth === 61),
+    'Expected POST_RELEASE delayed event to be deferred to month 61 rather than dropped',
+  )
+})
+
+test('autoCanteen buys medicine proactively when illness pressure >= 65', () => {
+  const run = spawn('auto-pressure-1', { ...defaultMeta(), unlockedCountries: ['VN'] }, 'VN')
+  const content = defaultContent()
+  run.settings.autoCanteen = {
+    enabled: true,
+    medicine: true,
+    medicineBelow: 40,
+    discipline: false,
+    letter: false,
+    lawyer: false,
+    countrySpecialty1: false,
+    countrySpecialty2: false,
+  }
+  run.player.stats.health = 75
+  run.player.stats.funds = 100
+  run.player.pressures = { illness: 70, tension: 0 }
+  const res = resolveMonth(run, { type: 'ADVANCE_MONTH', stance: 'LAY_LOW', month: 1 }, content)
+  assert.equal(res.success, true)
+  assert.ok(res.state.eventLog.some(e => e.title === 'Tự động chi tiêu' && e.text.includes('Thuốc bổ')))
+})
+
+test('post-release outsideMonth reacts to living mode and relationships scale black market risk', async () => {
+  const { outsideMonth } = await import('../src/entities/game-session/model/rules.ts')
+  const { purchaseRiskChance } = await import('../src/entities/game-session/model/catalog.ts')
+  const run = spawn('post-mode-1', { ...defaultMeta(), unlockedCountries: ['VN'] }, 'VN')
+  const p = run.player
+  p.status = 'RELEASED'
+  p.stats.funds = 100
+  p.stats.rehab = 75
+  p.tags = [{ id: 'REFORM_EDUCATED', sourceEvent: 'TEST', sourceChoice: '0', createdAt: 1, expiresAt: null, intensity: 1 }]
+  outsideMonth(p, 'TRAIN_STUDY')
+  assert.ok(p.stats.funds > 100, 'Expected educated former inmate in formal work to earn net positive income')
+
+  p.relationships = { cellBoss: 0, cellmate: 0, guard: 5 }
+  const lowRisk = purchaseRiskChance('bm_burner_phone', p)
+  p.relationships.guard = -5
+  const highRisk = purchaseRiskChance('bm_burner_phone', p)
+  assert.ok(highRisk > lowRisk, 'Expected hostile guard relationship to raise black market caught risk')
+})
