@@ -247,7 +247,7 @@ export function createApi(service?: GameApiService, options: ApiOptions = {}) {
           }
         }
 
-        const roomMatch = /^\/api\/mp\/rooms\/([^/]+)(?:\/(join|start|leave|kick|stance|commit|speed|quickchat|votekick|dilemma|transfer|outside))?$/.exec(
+        const roomMatch = /^\/api\/mp\/rooms\/([^/]+)(?:\/(join|start|leave|kick|stance|commit|speed|quickchat|votekick|dilemma|read-interrogation|transfer|outside))?$/.exec(
           pathname,
         )
         if (roomMatch) {
@@ -280,7 +280,7 @@ export function createApi(service?: GameApiService, options: ApiOptions = {}) {
           }
           if (request.method === 'POST' && action === 'commit') {
             const body = await readJsonBody(request)
-            const data = await mpService.commitStance(roomId, playerToken, body.stance)
+            const data = await mpService.commitStance(roomId, playerToken, body.stance, body.expectedMonth)
             sendJson(response, 200, { ok: true, data })
             return
           }
@@ -299,6 +299,11 @@ export function createApi(service?: GameApiService, options: ApiOptions = {}) {
           if (request.method === 'POST' && action === 'votekick') {
             const body = await readJsonBody(request)
             const data = await mpService.voteKick(roomId, playerToken, body.targetPlayerId)
+            sendJson(response, 200, { ok: true, data })
+            return
+          }
+          if (request.method === 'POST' && action === 'read-interrogation') {
+            const data = await mpService.readInterrogation(roomId, playerToken)
             sendJson(response, 200, { ok: true, data })
             return
           }

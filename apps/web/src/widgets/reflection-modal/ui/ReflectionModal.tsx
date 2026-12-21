@@ -34,7 +34,9 @@ export function ReflectionModal() {
     MONTH_3: {
       kicker: 'THÁNG 3 · HẾT 3 CHẶNG CHÀO BUỒNG',
       title: '3 tháng đầu đã qua',
-      prompt: '3 tháng đầu đã qua — bạn thấy cuộc sống trong trại như nào?',
+      prompt: run.openingChoice
+        ? `Tháng ${run.openingChoice.month}, bạn đã chọn “${run.openingChoice.choice}”. Sau ba tháng, bạn có còn chọn như vậy không?`
+        : '3 tháng đầu đã qua — bạn thấy cuộc sống trong trại như nào?',
       submit: 'Lưu & tiếp tục',
     },
     RELEASE: {

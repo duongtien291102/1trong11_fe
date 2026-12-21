@@ -1,12 +1,14 @@
-import { country, events, ids, policy } from './catalog.ts'
+import { activeTagMonthlyDelta, changePressures, changeRelationships } from './causality.ts'
+import { country, events, ids, monthlyCatalog, policy } from './catalog.ts'
 import { choiceActualCost, choiceUnlocked, resolveChoice, selectEvent } from './events.ts'
 import { factFor } from './facts.ts'
 import { applyMonthlyEvents } from './monthlyEvents.ts'
 import { monthlyEntry } from './monthlyJournal.ts'
+import { quarterRecap } from './quarterRecap.ts'
 import { migrateRngState, nextRNG, random } from './random.ts'
 import { assess, changeStats, outsideMonth, phaseOf, prisonMonth, purchase, syncInmateContact } from './rules.ts'
 import { formatCastText } from './spawn.ts'
-import { applyChoiceTags, consequenceTagDefinitions, processExpiredTags } from './tag-engine.ts'
+import { applyChoiceTags, consequenceTagDefinitions, getActiveTags, processExpiredTags } from './tag-engine.ts'
 import {
   ENDING_PRIORITY,
   type Actor,
@@ -15,6 +17,7 @@ import {
   type Ending,
   type FactGroup,
   type GameEvent,
+  type PendingCause,
   type PlayerAction,
   type Run,
   type SimulationPhase,
@@ -57,6 +60,9 @@ export function npcStep(a: Actor, month: number, first: boolean) {
         ? rules.stanceIfFundsBelow40
         : rules.stanceDefault
   ) as Stance
+  processExpiredTags(a, month)
+  const tagDelta = activeTagMonthlyDelta(getActiveTags(a, month), consequenceTagDefinitions)
+  if (tagDelta) changeStats(a, tagDelta)
   if (a.status === 'IN_PRISON') {
     if (rules.healIfHealthBelow40AndFundsGte60 && a.stats.health < 40 && a.stats.funds >= 60) {
       purchase(a, 'medicine', month)
@@ -68,6 +74,25 @@ export function npcStep(a: Actor, month: number, first: boolean) {
   assess(a)
   applyMonthlyEvents(a, month, inSolitary ? undefined : stance)
   if (a.status !== 'RELEASED' && a.status !== 'IN_PRISON') return
+  if (a.status === 'IN_PRISON' && a.pressures) {
+    const crisisId =
+      a.pressures.illness >= 80 && month - (a.recentEventCooldowns['EVT_ARC_ILLNESS_CRISIS'] ?? -99) >= 6
+        ? 'EVT_ARC_ILLNESS_CRISIS'
+        : a.pressures.tension >= 80 && month - (a.recentEventCooldowns['EVT_ARC_CELL_TENSION_CRISIS'] ?? -99) >= 6
+          ? 'EVT_ARC_CELL_TENSION_CRISIS'
+          : null
+    if (crisisId) {
+      const crisis = events.find(e => e.id === crisisId)
+      if (crisis && crisis.choices.length > 0) {
+        if (crisisId === 'EVT_ARC_ILLNESS_CRISIS') a.pressures.illness = 30
+        else a.pressures.tension = 30
+        const unlocked = crisis.choices.filter(c => choiceUnlocked(c, a))
+        const pool = unlocked.length > 0 ? unlocked : crisis.choices
+        resolveChoice(a, crisis, pool[Math.floor(random(a) * pool.length)]!, month)
+        return
+      }
+    }
+  }
   const event = selectEvent(a, stance, month, rules.annualMajorEventFromPreferredTags)
   if (event && event.choices.length > 0) {
     const unlockedChoices = event.choices.filter(c => choiceUnlocked(c, a))
@@ -127,14 +152,77 @@ function checkEndingStep(run: Run): SimulationPhase {
   return 'WAITING_FOR_STANCE'
 }
 
-function applyPendingEffects(run: Run) {
-  if (!run.pendingEffects?.length) return
+function applyPendingEffects(
+  run: Run,
+  content: ContentDefinitions,
+): { event: GameEvent; cause: PendingCause } | null {
+  if (!run.pendingEffects?.length) return null
   const due = run.pendingEffects.filter(e => e.triggerMonth <= run.currentMonth)
-  if (!due.length) return
-  run.pendingEffects = run.pendingEffects.filter(e => e.triggerMonth > run.currentMonth)
+  if (!due.length) return null
+  const remaining = run.pendingEffects.filter(e => e.triggerMonth > run.currentMonth)
+  let triggered: { event: GameEvent; cause: PendingCause } | null = null
+  const p = run.player
+
   for (const item of due) {
-    if (item.effects.stats) changeStats(run.player, item.effects.stats)
+    if (item.triggerEventId) {
+      const targetEvent = content.events.find(e => e.id === item.triggerEventId)
+      const phase = phaseOf(p)
+      const phaseOk = Boolean(targetEvent) && (
+        targetEvent!.phase === phase || (targetEvent!.phase === 'ANY' && phase !== 'POST_RELEASE')
+      )
+      if (targetEvent && phaseOk && hasValidChoice(targetEvent, p)) {
+        if (!triggered) {
+          triggered = {
+            event: targetEvent,
+            cause: {
+              originMonth: item.originMonth ?? Math.max(1, item.triggerMonth - 1),
+              causeText: formatCastText(item.causeText ?? 'Hệ quả từ lựa chọn trước đây', p),
+              sourceEventId: item.sourceEventId,
+            },
+          }
+          continue
+        }
+        // Defer second colliding delayed event by 1 month so neither is lost
+        remaining.push({ ...item, triggerMonth: run.currentMonth + 1 })
+        continue
+      }
+      // If event is a POST_RELEASE follow-up and player is still in prison, hold until release
+      if (targetEvent && targetEvent.phase === 'POST_RELEASE' && p.status === 'IN_PRISON') {
+        remaining.push({ ...item, triggerMonth: run.currentMonth + 1 })
+        continue
+      }
+    }
+
+    if (item.effects.stats) changeStats(p, item.effects.stats)
+    if (item.effects.relationships) changeRelationships(p, item.effects.relationships)
+    if (item.effects.pressures) changePressures(p, item.effects.pressures)
+    if (item.effects.flags) {
+      const fl = item.effects.flags
+      if (fl.gangTier !== undefined) p.flags.gangTier = fl.gangTier
+      if (fl.isSnitch !== undefined) p.flags.isSnitch = fl.isSnitch
+      if (fl.solitaryMonths) p.flags.solitaryMonths += fl.solitaryMonths
+    }
+    if (item.causeText) {
+      run.eventLog.push({
+        month: run.currentMonth,
+        title: 'Dư âm lựa chọn cũ',
+        text: formatCastText(item.causeText, p),
+        cause: `Hệ quả từ Tháng ${item.originMonth ?? Math.max(1, item.triggerMonth - 1)}`,
+      })
+    }
   }
+  run.pendingEffects = remaining
+  return triggered
+}
+
+function recentMinorIds(run: Run, month: number): Set<string> {
+  const window = monthlyCatalog.monthlyConfig.minorRepeatWindowMonths ?? 0
+  const ids = new Set<string>()
+  if (window <= 0) return ids
+  for (const entry of run.microEventLog) {
+    if (entry.eventId && month - entry.month < window) ids.add(entry.eventId)
+  }
+  return ids
 }
 
 export function defaultContent(): ContentDefinitions {
@@ -180,17 +268,42 @@ export function resolveMonth(
     const before = watch(p)
     const strikesBefore = p.flags.strikes
     const prison = p.status === 'IN_PRISON'
-    const outcome = resolveChoice(p, event, choice, action.month, content.tagDefinitions)
+    const outcome = resolveChoice(p, event, choice, action.month, content.tagDefinitions, action.choiceIndex)
+    if (choice.delayed?.length) {
+      if (!run.pendingEffects) run.pendingEffects = []
+      choice.delayed.forEach((spec, idx) => {
+        run.pendingEffects!.push({
+          id: `${event.id}:${action.choiceIndex}:${action.month}:${idx}`,
+          triggerMonth: action.month + Math.max(1, spec.delayMonths),
+          effects: spec.effects ?? {},
+          sourceEventId: event.id,
+          triggerEventId: spec.triggerEventId,
+          causeText: formatCastText(spec.causeText, p),
+          originMonth: action.month,
+        })
+      })
+    }
     if (p.flags.strikes > strikesBefore) {
       applyChoiceTags(p, { remove: ['GOOD_CONDUCT'] }, event.id, 'strike-penalty', action.month, content.tagDefinitions)
     }
 
+    const causeNote = run.pendingCause
+      ? `Hệ quả từ Tháng ${run.pendingCause.originMonth}: ${run.pendingCause.causeText}`
+      : undefined
     run.pending = null
     run.pendingEventId = null
     run.pendingChoiceId = null
+    run.pendingCause = null
     const unlocked = syncInmateContact(p, action.month)
     const unlockNote = unlocked ? ' · Mở khóa mục chi tiêu Bạn tù cho cả ván.' : ''
-    run.eventLog.push({ month: action.month, title: formatCastText(event.title, p), text: outcome + unlockNote, eventId: event.id })
+    run.eventLog.push({
+      month: action.month,
+      title: formatCastText(event.title, p),
+      text: outcome + unlockNote,
+      eventId: event.id,
+      choice: formatCastText(choice.text, p),
+      ...(causeNote ? { cause: causeNote } : {}),
+    })
     run.pauseReason = stopReason(p, before)
 
     if (prison && p.status === 'RELEASED') {
@@ -241,8 +354,11 @@ export function resolveMonth(
   }
   run.pauseReason = ''
   run.currentMonth = targetMonth
+  if (!run.quarterStart) run.quarterStart = { ...run.player.stats }
   processExpiredTags(run.player, targetMonth)
-  applyPendingEffects(run)
+  const tagDelta = activeTagMonthlyDelta(getActiveTags(run.player, targetMonth), content.tagDefinitions ?? consequenceTagDefinitions)
+  if (tagDelta) changeStats(run.player, tagDelta)
+  const delayedTrigger = applyPendingEffects(run, content)
 
   // Step 3: Stance & monthly baseline changes
   run.currentPhase = 'SIMULATION_PROCESSING'
@@ -268,15 +384,54 @@ export function resolveMonth(
       run.phase = 'POST_RELEASE'
       run.pending = 'EVT_POST_00'
       run.pendingEventId = 'EVT_POST_00'
+      run.pendingCause = null
       run.pauseReason = 'Mãn hạn · ngày đầu tự do.'
       run.eventLog.push({ month, title: 'Mãn hạn', text: 'Bắt đầu 36 tháng tái hòa nhập.' })
     } else {
-      // Step 5: Main event selection
-      const selected = selectEvent(p, run.currentStance, month, false, content.events, content.tagDefinitions)
+      // Step 5: Main event selection (priority: delayed consequence -> pressure crisis -> regular selectEvent)
+      let selected: GameEvent | undefined
+      let nextCause: PendingCause | null = null
+
+      if (delayedTrigger) {
+        selected = delayedTrigger.event
+        nextCause = delayedTrigger.cause
+      } else {
+        if (p.status === 'IN_PRISON' && p.pressures) {
+          const illnessReady = p.pressures.illness >= 80 && month - (p.recentEventCooldowns['EVT_ARC_ILLNESS_CRISIS'] ?? -99) >= 6
+          const tensionReady = p.pressures.tension >= 80 && month - (p.recentEventCooldowns['EVT_ARC_CELL_TENSION_CRISIS'] ?? -99) >= 6
+          if (illnessReady) {
+            const crisis = content.events.find(e => e.id === 'EVT_ARC_ILLNESS_CRISIS')
+            if (crisis && hasValidChoice(crisis, p)) {
+              selected = crisis
+              p.pressures.illness = 30
+              nextCause = {
+                originMonth: month,
+                causeText: 'Mầm bệnh và suy kiệt tích tụ nhiều tháng chưa được chữa trị',
+                sourceEventId: 'PRESSURE_ILLNESS',
+              }
+            }
+          } else if (tensionReady) {
+            const crisis = content.events.find(e => e.id === 'EVT_ARC_CELL_TENSION_CRISIS')
+            if (crisis && hasValidChoice(crisis, p)) {
+              selected = crisis
+              p.pressures.tension = 30
+              nextCause = {
+                originMonth: month,
+                causeText: 'Xích mích và căng thẳng trong buồng giam đã tích tụ quá ngưỡng',
+                sourceEventId: 'PRESSURE_TENSION',
+              }
+            }
+          }
+        }
+        if (!selected) {
+          selected = selectEvent(p, run.currentStance, month, false, content.events, content.tagDefinitions)
+        }
+      }
       // Step 6: Wait for player choice (skip if event has no valid choice — BUG-02)
       if (selected && hasValidChoice(selected, p)) {
         run.pending = selected.id
         run.pendingEventId = selected.id
+        run.pendingCause = nextCause
         run.pauseReason = formatCastText(selected.title, p)
       } else {
         // Step 7: Monthly quiet-month events (at most 1 entry per month)
@@ -285,7 +440,7 @@ export function resolveMonth(
         if (month % 6 === 0 && factFor(p.countryId, group).verified) {
           run.eventLog.push({ month, title: 'Dữ liệu đối chiếu', text: group, kind: 'fact' })
         } else if (prison) {
-          const monthly = applyMonthlyEvents(p, month, inSolitary ? undefined : run.currentStance)
+          const monthly = applyMonthlyEvents(p, month, inSolitary ? undefined : run.currentStance, recentMinorIds(run, month))
           if (monthly.length > 0) run.microEventLog.push(...monthly)
           else run.eventLog.push(monthlyEntry(run, previousStats, prison, inSolitary))
         } else {
@@ -294,6 +449,12 @@ export function resolveMonth(
         run.pauseReason = stopReason(p, before)
       }
     }
+  }
+
+  // Step 7b: Quarterly recap — gives the run a readable arc every 3 months.
+  if (month % 3 === 0 && (p.status === 'IN_PRISON' || p.status === 'RELEASED')) {
+    run.eventLog.push(quarterRecap(run, run.quarterStart ?? previousStats, month))
+    run.quarterStart = { ...p.stats }
   }
 
   // Step 8: Month summary & Step 9: Ending check & Step 10: Persist lastResolvedMonth + RNG state

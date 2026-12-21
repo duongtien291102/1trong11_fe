@@ -13,7 +13,7 @@ const bounded = z.number().min(0).max(100)
 const stats = z.object({ health:bounded,sanity:bounded,rehab:bounded,respect:bounded,funds:z.number() })
 const flags = z.object({gangTier:integer.max(3),familySupport:integer.max(3),strikes:integer,solitaryMonths:integer,isSnitch:z.boolean(),isWrongful:z.boolean(),hasInmateContact:z.boolean().optional()})
 const ending = z.enum(['REHABILITATED','EXONERATED','KINGPIN','ESCAPED','RECIDIVIST','DECEASED'])
-const entry = z.object({month:integer,title:z.string(),text:z.string(),kind:z.enum(['fact','note','month']).optional(),eventId:z.string().optional()})
+const entry = z.object({month:integer,title:z.string(),text:z.string(),kind:z.enum(['fact','note','month','quarter']).optional(),eventId:z.string().optional(),choice:z.string().optional(),cause:z.string().optional()})
 const status = z.union([ending,z.enum(['RELEASED','IN_PRISON'])])
 const metaSchema = z.object({isFirstRun:z.boolean(),hasCompletedRun:z.boolean(),unlockedCountries:z.array(id)})
 const schedule = z.record(z.string(),integer)
@@ -52,10 +52,27 @@ const prisonCastSchema = z.object({
   cellmate: z.string(),
   guard: z.string(),
 })
+const relationshipsSchema = z.object({
+  cellBoss: z.number().min(-10).max(10),
+  cellmate: z.number().min(-10).max(10),
+  guard: z.number().min(-10).max(10),
+})
+const pressuresSchema = z.object({
+  illness: z.number().min(0).max(100),
+  tension: z.number().min(0).max(100),
+})
+const pendingCauseSchema = z.object({
+  originMonth: integer,
+  causeText: z.string(),
+  sourceEventId: z.string(),
+})
 const actorWithRng = actor.extend({
   rngState: rngStateSchema.optional(),
   tags: z.array(tagStateSchema).optional(),
   cast: prisonCastSchema.optional(),
+  relationships: relationshipsSchema.optional(),
+  pressures: pressuresSchema.optional(),
+  choiceHistory: z.array(z.string()).optional(),
 })
 const pendingEffectSchema = z.object({
   id: z.string(),
@@ -70,9 +87,14 @@ const pendingEffectSchema = z.object({
       isSnitch: z.boolean(),
       isWrongful: z.boolean(),
     }).partial().optional(),
+    relationships: z.object({ cellBoss: z.number(), cellmate: z.number(), guard: z.number() }).partial().optional(),
+    pressures: z.object({ illness: z.number(), tension: z.number() }).partial().optional(),
     special: z.record(z.string(), z.unknown()).optional(),
   }),
   sourceEventId: z.string(),
+  triggerEventId: z.string().optional(),
+  causeText: z.string().optional(),
+  originMonth: integer.optional(),
 })
 const runSchema = z.object({
   version:z.literal('2.4'),seed:z.string(),meta:metaSchema,settings:z.object({showRealWorldFacts:z.boolean()}),
@@ -82,12 +104,16 @@ const runSchema = z.object({
   currentPhase:simulationPhaseSchema.optional(),
   pendingEventId:z.string().nullable().optional(),
   pendingChoiceId:z.string().nullable().optional(),
+  pendingCause:pendingCauseSchema.nullable().optional(),
   pendingEffects:z.array(pendingEffectSchema).optional(),
   rngState:rngStateSchema.optional(),
   lastResolvedMonth:z.number().int().optional(),
+  openingChoice:z.object({ month:integer, choice:z.string(), outcome:z.string(), unread:z.boolean(),
+    delta:z.object({ health:z.number(), sanity:z.number(), rehab:z.number(), respect:z.number(), funds:z.number() }) }).optional(),
   pendingReflection:reflectionMilestone.nullable().optional(),
   completedReflections:z.array(reflectionMilestone).optional(),
   finalReflection:z.string().max(200).optional(),
+  quarterStart:stats.optional(),
   eventLog:z.array(entry),microEventLog:z.array(entry),pauseReason:z.string(),
 })
 const legacyActor = z.object({

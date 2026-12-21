@@ -64,6 +64,7 @@ export interface MpCaseBrief {
 
 export interface MpRoomStoryView {
   caseBrief: MpCaseBrief
+  interrogationResult?: { text: string; before: number; after: number; read: boolean }
   interrogationResolved: boolean
   roomAlert: string | null
   activeDilemma: MpSharedDilemmaView | null
@@ -284,6 +285,11 @@ export async function getMpRoom(
     },
     options,
   )
+  const intake = state.storyState?.interrogationResult
+  if (intake !== undefined && (!intake || typeof intake.text !== 'string' || typeof intake.read !== 'boolean' ||
+      !Number.isSafeInteger(intake.before) || !Number.isSafeInteger(intake.after) || intake.before < 0 || intake.after < 0)) {
+    throw new MultiplayerApiError(502, 'INVALID_RESPONSE', 'Kết quả hỏi cung không hợp lệ.')
+  }
   if (state.kickVotes !== undefined && (!Array.isArray(state.kickVotes) ||
     !state.kickVotes.every(v => validVoteCounts(v) && typeof v.hasVoted === 'boolean'))) {
     throw new MultiplayerApiError(502, 'INVALID_RESPONSE', 'Dữ liệu phiếu của phòng không hợp lệ.')
@@ -321,6 +327,7 @@ export function commitMpStance(
   roomRef: string,
   playerToken: string,
   stance: Stance,
+  expectedMonth: number,
   options?: MpApiOptions,
 ): Promise<{ ok: true; committedStance: Stance; allCommitted: boolean; resolved?: boolean; myPrivate?: PrivatePlayerView }> {
   return mpRequest<{ ok: true; committedStance: Stance; allCommitted: boolean; resolved?: boolean; myPrivate?: PrivatePlayerView }>(
@@ -328,7 +335,7 @@ export function commitMpStance(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': playerToken },
-      body: JSON.stringify({ stance }),
+      body: JSON.stringify({ stance, expectedMonth }),
     },
     options,
   )
@@ -387,6 +394,12 @@ export async function voteKickMpPlayer(
     throw new MultiplayerApiError(502, 'INVALID_RESPONSE', 'Phản hồi bỏ phiếu không hợp lệ.')
   }
   return result
+}
+
+export async function readMpInterrogation(roomRef: string, token: string) {
+  const result = await mpRequest<{ ok: boolean }>(`/rooms/${encodeURIComponent(roomRef)}/read-interrogation`,
+    { method: 'POST', headers: { 'X-Player-Token': token } })
+  if (result?.ok !== true) throw new MultiplayerApiError(502, 'INVALID_RESPONSE', 'Chưa xác nhận đọc kết quả.')
 }
 
 export function submitMpDilemmaChoice(

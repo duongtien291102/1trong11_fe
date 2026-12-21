@@ -39,3 +39,8 @@
   .summary-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .summary-npc-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.summary-causality { padding: .85rem; background: color-mix(in srgb, var(--accent) 6%, var(--bg)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 4px; display: grid; gap: .5rem; }
+.summary-causality h3 { margin: 0; font-size: 1rem; color: var(--accent); }
+.summary-causality-item { display: grid; gap: .15rem; }
+.summary-cause-label { font-style: normal; font-family: var(--mono); font-size: .72rem; font-weight: 600; color: var(--accent); }

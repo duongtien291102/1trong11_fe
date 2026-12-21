@@ -99,7 +99,47 @@ test('24-month VN regression: adapter advance/choose matches direct resolveMonth
   assert.deepEqual(viaAdapter.player.flags, viaDirect.player.flags)
   assert.equal(viaAdapter.player.rng, viaDirect.player.rng)
   assert.equal(viaAdapter.currentMonth, 24)
-  assert.deepEqual(viaAdapter.player.stats, { health: 88, sanity: 100, rehab: 100, respect: 77.5, funds: 480 })
+  assert.deepEqual(viaAdapter.player.stats, { health: 94, sanity: 100, rehab: 100, respect: 76, funds: 430 })
   assert.equal(viaAdapter.player.sentenceRemaining, 75)
-  assert.equal(viaAdapter.player.rng, 3097404579)
+  assert.equal(viaAdapter.player.rng, 3026900684)
+})
+
+test('single-player pacing: quiet months between normal events, choice recorded, non-repeating minor lines, quarterly recap', () => {
+  const content = defaultContent()
+  let run = spawn('pacing-unit-1', defaultMeta(), 'VN')
+  for (let m = 1; m <= 24 && !run.ending; m++) {
+    run = resolveMonth(run, { type: 'ADVANCE_MONTH', stance: 'LAY_LOW' }, content).state
+    while (run.pending && !run.ending) {
+      run = resolveMonth(
+        run,
+        { type: 'CHOOSE_EVENT_CHOICE', eventId: run.pending, choiceIndex: 0, month: run.currentMonth },
+        content,
+      ).state
+    }
+  }
+
+  const quarters = run.eventLog.filter(e => e.kind === 'quarter')
+  assert.ok(quarters.length >= 6, `Expected quarterly recaps, got ${quarters.length}`)
+  assert.ok(quarters.every(q => q.month % 3 === 0), 'Quarterly recaps must land on months divisible by 3')
+
+  const majorEntries = run.eventLog.filter(e => e.eventId)
+  assert.ok(majorEntries.length > 0 && majorEntries.every(e => Boolean(e.choice)), 'Every major event entry must record player choice')
+
+  const normalMajorMonths = majorEntries
+    .filter(e => content.events.find(ev => ev.id === e.eventId)?.priority !== 'MANDATORY')
+    .map(e => e.month)
+  for (let i = 1; i < normalMajorMonths.length; i++) {
+    assert.ok(
+      normalMajorMonths[i]! - normalMajorMonths[i - 1]! >= 3,
+      `Expected >=2 quiet months between normal major events, got ${normalMajorMonths[i - 1]} -> ${normalMajorMonths[i]}`,
+    )
+  }
+
+  const seen = new Map<string, number>()
+  for (const e of run.microEventLog) {
+    if (!e.eventId) continue
+    const prev = seen.get(e.eventId)
+    if (prev !== undefined) assert.ok(e.month - prev >= 12, `Minor event ${e.eventId} repeated at ${prev} -> ${e.month}`)
+    seen.set(e.eventId, e.month)
+  }
 })

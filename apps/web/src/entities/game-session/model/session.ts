@@ -1,18 +1,18 @@
 import { createStore } from 'zustand/vanilla'
 import type { CountryId, Meta, Purchase, ReflectionMilestone, Run, Stance } from './types.ts'
 import { advance, autoSpeed, buy, choose } from './engine.ts'
-import { defaultMeta, spawn } from './spawn.ts'
+import { defaultMeta, formatCastText, spawn } from './spawn.ts'
 import { loadSession, metaKey, saveKey } from './storage.ts'
 import { migrateSaveGame_v2_3_to_v2_4 } from './storage.ts'
 import type { MpRoomStateResponse } from '../api/multiplayerApi.ts'
 import { consequenceTagDefinitions } from './tag-engine.ts'
 import { phaseOf } from './rules.ts'
 import { npcStep } from './simulation.ts'
-import { country, crime } from './catalog.ts'
+import { country, crime, eventById } from './catalog.ts'
 
 export const speeds = [1, 2, 4, 16] as const
 export type Speed = (typeof speeds)[number]
-export const baseMonthMs = 5000
+export const baseMonthMs = 8000
 interface GameSession {
   continueFromRoom: (state: MpRoomStateResponse) => void
   month:number; status:'ready'|'running'|'paused'; speed:Speed; run:Run|null; meta:Meta; error:string
@@ -20,6 +20,7 @@ interface GameSession {
   nextRun:() => void; abandonRun:() => void; play:() => void; pause:() => void; advanceMonth:() => void; setSpeed:(s:Speed) => void
   setStance:(s:Stance) => void; buy:(action:Purchase) => void; choose:(id:string,index:number,month:number) => void
   setFacts:(enabled:boolean) => void; note:(text:string) => void
+  readOpeningChoice:() => void
   openReflection:(milestone:ReflectionMilestone) => void
   submitReflection:(text:string) => void
   setFinalReflection:(text:string) => void
@@ -32,7 +33,9 @@ export function createGameSession(storage?: Storage) {
       if (!state.run) return
       const run = structuredClone(state.run)
       if (action(run) === false) return
-      const hasStop = Boolean(run.pauseReason || run.pending || run.pendingReflection || run.ending)
+      if (run.currentMonth === 3 && run.openingChoice && !run.pending && !run.ending &&
+          !run.pendingReflection && !run.completedReflections?.includes('MONTH_3')) run.pendingReflection = 'MONTH_3'
+      const hasStop = Boolean(run.openingChoice?.unread || run.pauseReason || run.pending || run.pendingReflection || run.ending)
       const nextStatus = mode === 'pause' ? 'paused'
         : mode === 'resume' ? (hasStop ? 'paused' : 'running')
         : (mode === 'tick' && hasStop) ? 'paused' : state.status
@@ -101,7 +104,7 @@ export function createGameSession(storage?: Storage) {
       },
       play() {
         const run = get().run
-        if (!run || run.pending || run.pendingReflection || run.ending) return
+        if (!run || run.openingChoice?.unread || run.pending || run.pendingReflection || run.ending) return
         set({run:{...run,pauseReason:''},status:'running',speed:autoSpeed(run,get().speed)})
       },
       pause() { if (get().status === 'running') update(r => {r.pauseReason='Bạn đã tạm dừng.'},'pause') },
@@ -112,7 +115,22 @@ export function createGameSession(storage?: Storage) {
         r.currentStance = stance
       }) },
       buy(action) { update(r => buy(r,action),'tick') },
-      choose(id,index,month) { update(r => choose(r,id,index,month),'resume') },
+      choose(id,index,month) { update(r => {
+        const first = !r.openingChoice && month >= 1 && month <= 3 && !r.eventLog.some(e => e.eventId)
+        const before = r.player.stats
+        if (r.openingChoice?.unread || !choose(r,id,index,month)) return false
+        if (first && !r.ending) {
+          const delta = { ...r.player.stats }
+          for (const key of Object.keys(delta) as Array<keyof typeof delta>) delta[key] -= before[key]
+          const entry = [...r.eventLog].reverse().find(e => e.month === month && e.eventId === id)
+          r.openingChoice = { month, choice:formatCastText(eventById(id).choices[index]!.text,r.player),
+            outcome:entry?.text ?? '', delta, unread:true }
+        }
+      },'resume') },
+      readOpeningChoice() { update(r => {
+        if (!r.openingChoice?.unread) return false
+        r.openingChoice.unread = false
+      },'resume') },
       setFacts(enabled) { update(r => { r.settings.showRealWorldFacts = enabled }) },
       note(text) { update(r => {
         if (r.ending || !text.trim()) return false

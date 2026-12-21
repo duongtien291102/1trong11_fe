@@ -65,6 +65,7 @@ test('ready and paused sessions ignore ticks, resuming preserves the month', () 
   if (session.getState().run?.pending) {
     const r = session.getState().run!
     session.getState().choose(r.pending!, 0, r.currentMonth)
+    session.getState().readOpeningChoice()
     session.getState().play()
   }
   advanceMonth()
@@ -82,6 +83,7 @@ test('each tick advances exactly one month at every playback speed', () => {
       if (r.pending) {
         session.getState().choose(r.pending, 0, r.currentMonth)
       }
+      if (session.getState().run?.openingChoice?.unread) session.getState().readOpeningChoice()
       if (session.getState().run?.pendingReflection) {
         session.getState().submitReflection('')
       }
@@ -142,7 +144,7 @@ test('stance, canteen buy, facts toggle, note, and nextRun guard', () => {
   assert.ok(session.getState().run)
 })
 
-test('choosing a normal event option automatically resumes playback', () => {
+test('playback resumes after acknowledging the first event outcome', () => {
   const session = createGameSession()
   session.getState().start('Hải', undefined, 'seed-auto-resume')
   session.getState().play()
@@ -155,6 +157,8 @@ test('choosing a normal event option automatically resumes playback', () => {
 
   session.getState().choose(pending!, 0, session.getState().month)
   assert.equal(session.getState().run?.pending, null)
+  assert.equal(session.getState().status, 'paused')
+  session.getState().readOpeningChoice()
   assert.equal(session.getState().status, 'running')
 })
 
@@ -222,4 +226,39 @@ test('microEventLog stays uncapped locally during play and clears when run ends'
   session.getState().advanceMonth()
   assert.equal(session.getState().run?.ending, 'DECEASED')
   assert.equal(session.getState().run?.microEventLog.length, 0)
+})
+
+
+test('month one stance and first choice survive reload, and month three recalls the same decision', () => {
+  const storage = memoryStorage()
+  let session = createGameSession(storage)
+  session.getState().start('An', undefined, 'opening-choice')
+  session.getState().setStance('TRAIN_STUDY')
+  session = createGameSession(storage)
+  assert.equal(session.getState().run!.currentStance, 'TRAIN_STUDY')
+  session.getState().play()
+  session.getState().advanceMonth()
+  const first = session.getState().run!
+  assert.ok(first.pending)
+  const stats = { ...first.player.stats }
+  session.getState().choose(first.pending, 0, 1)
+  const memory = session.getState().run!.openingChoice!
+  assert.ok(memory.choice && memory.outcome && memory.unread)
+  for (const k of Object.keys(stats) as Array<keyof typeof stats>) {
+    assert.equal(memory.delta[k], session.getState().run!.player.stats[k] - stats[k])
+  }
+  session = createGameSession(storage)
+  session.getState().play()
+  session.getState().advanceMonth()
+  assert.equal(session.getState().month, 1)
+  assert.deepEqual(session.getState().run!.openingChoice, memory)
+  session.getState().readOpeningChoice()
+  for (const month of [2,3]) {
+    session.getState().play()
+    session.getState().advanceMonth()
+    const r = session.getState().run!
+    if (r.pending) session.getState().choose(r.pending, 0, month)
+  }
+  assert.equal(session.getState().run!.pendingReflection, 'MONTH_3')
+  assert.equal(session.getState().run!.openingChoice!.choice, memory.choice)
 })

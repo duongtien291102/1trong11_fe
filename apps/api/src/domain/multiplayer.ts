@@ -72,6 +72,7 @@ export interface MpCaseBrief {
 
 export interface MpRoomStoryView {
   caseBrief: MpCaseBrief
+  interrogationResult?: { text: string; before: number; after: number; read: boolean }
   interrogationResolved: boolean
   roomAlert: string | null
   activeDilemma: MpSharedDilemmaView | null
@@ -161,9 +162,12 @@ export interface MpGameState {
   }
   eventLog: Array<{ month: number; title: string; text: string }>
   pendingEffects: MpPendingEffect[]
+  interrogationResult?: { text: string; before: number; after: number; read: boolean }
   interrogationResolved?: boolean
   dilemmaMonthResolved?: number
   dilemmaChoice?: { dilemmaId: MpDilemmaId; month: number; choiceId: string } | null
+  pendingEventId?: string | null
+  transferMemories?: Array<{ month: number; text: string }>
   lastRoomAlert?: string | null
   transferMonth?: number
   outsideActionMonth?: number

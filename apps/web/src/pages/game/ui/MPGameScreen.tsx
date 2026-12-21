@@ -20,6 +20,7 @@ import {
   setMpIntendedStance,
   stanceNames,
   statNames,
+  readMpInterrogation,
   submitMpDilemmaChoice,
   transferMpResource,
   type MpOutsideAction,
@@ -60,6 +61,7 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
   const [outsideBusy, setOutsideBusy] = useState(false)
   const [targetCellmateId, setTargetCellmateId] = useState<string>('')
   const [notice, setNotice] = useState('')
+  const [retryTurn, setRetryTurn] = useState<{ month: number; stance: Stance } | null>(null)
   const [error, setError] = useState('')
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [pendingSpeed, setPendingSpeed] = useState<MpSpeed | null>(null)
@@ -68,6 +70,13 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
 
   const room = state.room
   const me = state.myPrivate
+  const intakeKey = `mp_intake_entered_${room.id}_${me.id}`
+  const [entered, setEntered] = useState(() => {
+    try { return sessionStorage.getItem(intakeKey) === '1' } catch { return false }
+  })
+  const result = state.storyState?.interrogationResult
+  const unreadResult = result?.read === false
+  const atIntakeDoor = room.currentMonth === 0 && !!state.storyState?.activeDilemma && !state.storyState.activeDilemma.myChoice && !entered
   const home = country(room.countryId)
   const crimeInfo = crime(room.crimeId)
 
@@ -153,12 +162,15 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
     }
   }
 
-  async function handleCommit() {
-    if (me.committedStance !== null || me.status !== 'in_prison' || submitting) return
+  async function handleCommit(retry = false) {
+    const turn = retry ? retryTurn : selectedStance && { month: room.currentMonth, stance: selectedStance }
+    if (!turn || submitting) return
+    if (!retry && (unreadResult || retryTurn || me.committedStance || me.status !== 'in_prison' || state.storyState?.activeDilemma)) return
     setSubmitting(true)
     setError('')
     try {
-      const res = await commitMpStance(room.id, token, selectedStance)
+      const res = await commitMpStance(room.id, token, turn.stance, turn.month)
+      setRetryTurn(null)
       if (res.resolved && res.myPrivate) {
         setNotice(`Tháng ${res.myPrivate.currentMonth} đã hoàn tất.`)
         setSelectedStance('LAY_LOW')
@@ -166,7 +178,8 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
       const refreshed = await getMpRoom(room.id, token)
       setState(prev => ({ ...refreshed, room: preserveSpeed(refreshed.room, prev.room) }))
     } catch (err) {
-      setError(err instanceof MultiplayerApiError ? err.message : 'Chốt tháng thất bại.')
+      setRetryTurn(err instanceof MultiplayerApiError && err.status < 500 ? null : turn)
+      setError(err instanceof MultiplayerApiError ? err.message : 'Chưa xác nhận được lượt. Bạn có thể bấm Chốt tháng để thử lại.')
     } finally {
       setSubmitting(false)
     }
@@ -188,6 +201,18 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
     } finally {
       setPendingSpeed(null)
     }
+  }
+
+  async function readResult() {
+    setDilemmaBusy(true)
+    setError('')
+    try {
+      await readMpInterrogation(room.id, token)
+      const refreshed = await getMpRoom(room.id, token)
+      setState(prev => ({ ...refreshed, room: preserveSpeed(refreshed.room, prev.room) }))
+    } catch (err) {
+      setError(err instanceof MultiplayerApiError ? err.message : 'Chưa lưu được xác nhận. Hãy thử lại.')
+    } finally { setDilemmaBusy(false) }
   }
 
   async function handleDilemmaPick(choiceId: string) {
@@ -308,7 +333,15 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
         </div>
       </header>
 
-      {error && <div className="mp-banner" role="alert">{error}</div>}
+      {retryTurn && (
+        <div className="mp-banner">
+          <span role="status">Chưa xác nhận được lượt tháng {retryTurn.month}.</span>{' '}
+          <button type="button" disabled={submitting} onClick={() => void handleCommit(true)}>
+            {submitting ? 'Đang gửi lại…' : 'Thử lại lượt này'}
+          </button>
+        </div>
+      )}
+      {error && !retryTurn && <div className="mp-banner" role="alert">{error}</div>}
       {notice && <div className="mp-note" role="status" style={{ padding: '0 1.5rem' }}>{notice}</div>}
       {story?.roomAlert && (
         <div className="mp-story-alert" role="status">
@@ -330,7 +363,28 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
             </details>
           )}
 
-          {story?.activeDilemma && me.status === 'in_prison' && (
+          {atIntakeDoor && me.status === 'in_prison' && (
+            <section className="card mp-dilemma-card">
+              <h2>Trước cửa phòng hỏi cung</h2>
+              <p>{crimeInfo?.name ?? room.crimeId} · Án ban đầu {room.sentenceTotal} tháng.</p>
+              <p>Cả nhóm được gọi vào riêng. Bạn chưa biết những người còn lại sẽ khai gì.</p>
+              <button type="button" className="primary" onClick={() => {
+                setEntered(true)
+                try { sessionStorage.setItem(intakeKey, '1') } catch { /* Keep the current screen available. */ }
+              }}>Vào phòng hỏi cung</button>
+            </section>
+          )}
+          {unreadResult && result && (
+            <section className="card mp-dilemma-card">
+              <h2>Kết quả hỏi cung của bạn</h2>
+              <p>{result.text}</p>
+              <p>Án còn lại: {result.before} → {result.after} tháng.</p>
+              <button type="button" className="primary" disabled={dilemmaBusy} onClick={() => void readResult()}>
+                {dilemmaBusy ? 'Đang xác nhận…' : 'Đã đọc · Chọn sinh hoạt'}
+              </button>
+            </section>
+          )}
+          {!atIntakeDoor && story?.activeDilemma && me.status === 'in_prison' && (
             <section className="card mp-dilemma-card" aria-labelledby="mp-dilemma-title">
               <span className="intake-kicker">{story.activeDilemma.kicker}</span>
               <h2 id="mp-dilemma-title">{story.activeDilemma.title}</h2>
@@ -451,7 +505,7 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
                       type="button"
                       className={selectedStance === s ? 'primary' : ''}
                       aria-pressed={selectedStance === s}
-                      disabled={me.committedStance !== null || submitting || Boolean(story?.activeDilemma && !story.activeDilemma.myChoice)}
+                      disabled={me.committedStance !== null || submitting || unreadResult || Boolean(story?.activeDilemma)}
                       onClick={() => void handlePickStance(s)}
                     >
                       {stanceNames[s]}
@@ -462,11 +516,11 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
                   <button
                     type="button"
                     className="primary"
-                    disabled={me.committedStance !== null || submitting || Boolean(story?.activeDilemma && !story.activeDilemma.myChoice)}
+                    disabled={Boolean(retryTurn) || me.committedStance !== null || submitting || unreadResult || Boolean(story?.activeDilemma)}
                     onClick={() => void handleCommit()}
                   >
-                    {story?.activeDilemma && !story.activeDilemma.myChoice
-                      ? 'Hãy bỏ phiếu biến cố phía trên trước'
+                    {story?.activeDilemma
+                      ? (story.activeDilemma.myChoice ? 'Đang chờ các phiếu còn lại' : 'Chọn phương án cho biến cố trước')
                       : me.committedStance !== null
                         ? `Đã chốt (${stanceNames[me.committedStance]}) · Đang chờ...`
                         : submitting
@@ -530,11 +584,18 @@ export function MPGameScreen({ initialState, token, onLeave, onTheme, onFont, la
             <div className="card">
               <h2>Nhật ký gần đây</h2>
               <ul className="mp-slots">
-                {[...me.recentLogs].reverse().map((entry, idx) => (
-                  <li key={`${entry.month}-${idx}`} className="mp-slot">
-                    <span><strong>Tháng {entry.month}:</strong> {entry.title} — {entry.text}</span>
-                  </li>
-                ))}
+                {[...me.recentLogs].reverse().map((entry, idx) => {
+                  const isCause = entry.title === 'Hệ quả nhân quả' || entry.text.startsWith('Hệ quả từ ')
+                  return (
+                    <li key={`${entry.month}-${idx}`} className={isCause ? 'mp-slot mp-slot-cause' : 'mp-slot'}>
+                      <span>
+                        <strong>Tháng {entry.month}:</strong>{' '}
+                        {isCause ? <em className="journal-cause">{entry.title}</em> : `${entry.title} — `}
+                        {entry.text}
+                      </span>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           )}

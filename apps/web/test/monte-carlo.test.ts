@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { choiceActualCost } from '../src/entities/game-session/model/events.ts'
+import { choiceActualCost, choiceUnlocked } from '../src/entities/game-session/model/events.ts'
 import { defaultContent, resolveMonth } from '../src/entities/game-session/model/simulation.ts'
 import { spawn } from '../src/entities/game-session/model/spawn.ts'
 import type { CountryId, Ending, Stance } from '../src/entities/game-session/model/types.ts'
@@ -59,7 +59,7 @@ export function runMonteCarlo1000(): ComboStats[] {
           while (run.pending && !run.ending) {
             const ev = content.events.find(e => e.id === run.pending)!
             let choiceIdx = ev.choices.findIndex(
-              c => !c.dynamicCost || run.player.stats.funds >= choiceActualCost(c, run.player.countryId),
+              c => choiceUnlocked(c, run.player) && (!c.dynamicCost || run.player.stats.funds >= choiceActualCost(c, run.player.countryId)),
             )
             if (choiceIdx < 0) choiceIdx = 0
             const ch = resolveMonth(

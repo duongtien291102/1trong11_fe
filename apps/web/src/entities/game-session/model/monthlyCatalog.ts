@@ -28,6 +28,10 @@ export const seasonalSchema = conditional.extend({
 export const monthlyConfigSchema = z.object({
   microEventChance:probability, passiveEventChance:probability, seasonalEventChance:probability, ambientEventChance:probability,
   ambientEventsPerMonth:z.tuple([z.number().int().nonnegative(),z.number().int().nonnegative()]).refine(([min,max]) => min <= max),
+  // Pacing knobs for the single-player main-event cadence (optional so older catalogs still parse).
+  majorEventChance:probability.optional(), majorEventChanceReleased:probability.optional(),
+  minQuietMonthsBetweenMajor:z.number().int().nonnegative().optional(),
+  minorRepeatWindowMonths:z.number().int().nonnegative().optional(),
 })
 export const monthlyCatalogSchema = z.object({
   micros:z.array(minorSchema).min(1), ambient:z.array(ambientSchema).min(1),

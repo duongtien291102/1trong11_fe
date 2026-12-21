@@ -1,3 +1,4 @@
+import type { MpStance } from '../src/domain/multiplayer.js'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
@@ -36,6 +37,15 @@ class InMemoryMultiplayerStore implements MultiplayerStore {
 
   async deleteLobbyPlayer(roomId: string, playerId: string) {
     if (this.players.get(playerId)?.roomId === roomId) this.players.delete(playerId)
+  }
+  async writeTurn(room: MpRoom, roster: MpPlayerRecord[], actorId: string, stance: MpStance, changes: import('../src/application/ports/multiplayerStore.js').StoryWrite[], finish: boolean, now: string) {
+    if (!changes.length) {
+      await this.updatePlayer(actorId, { committedStance: stance, intendedStance: stance, committedAt: now, lastSeenAt: now })
+      return
+    }
+    await this.writeStory(room, changes, finish)
+    for (const p of roster) await this.updatePlayer(p.id, { currentMonth: room.currentMonth + 1, committedAt: null, intendedStance: null, committedStance: null })
+    await this.updateRoom(room.id, { currentMonth: room.currentMonth + 1, currentTurnStartedAt: now })
   }
   async writeStory(room: MpRoom, changes: import('../src/application/ports/multiplayerStore.js').StoryWrite[], finish: boolean) {
     for (const { player, next } of changes) {
@@ -215,6 +225,13 @@ class InMemoryMultiplayerStore implements MultiplayerStore {
       .map(v => structuredClone(v))
   }
 
+}
+
+function preparePlayingTurn(store: InMemoryMultiplayerStore, roomId: string) {
+  store.rooms.get(roomId)!.status = 'playing'
+  for (const member of store.players.values()) {
+    if (member.roomId === roomId && member.gameState) Object.assign(member.gameState, { interrogationResolved: true })
+  }
 }
 
 async function startTestServer(nowFn?: () => Date) {
@@ -397,6 +414,7 @@ test('MP-11 room, resolving commit and solo handoff isolate all three private pr
   const roomId = host.data.room.id
   const b = await joinRoom(baseUrl, roomId, 'B')
   const c = await joinRoom(baseUrl, roomId, 'C')
+    preparePlayingTurn(store, roomId)
   const members = [host.data.me, b.body.data!.me, c.body.data!.me]
   const url = `${baseUrl}/api/mp/rooms/${roomId}`
   const publicKeys = ['id','name','currentMonth','status','health','respect','gangTier','solitaryMonths',
@@ -412,7 +430,7 @@ test('MP-11 room, resolving commit and solo handoff isolate all three private pr
   async function read(member: typeof members[number], commit = false) {
     const response = await fetch(url + (commit ? '/commit' : ''), {
       headers: { 'X-Player-Token': member.playerToken, 'Content-Type': 'application/json' },
-      ...(commit && { method: 'POST', body: JSON.stringify({ stance: 'LAY_LOW' }) }),
+      ...(commit && { method: 'POST', body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'LAY_LOW' }) }),
     })
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('Cache-Control'), 'no-store')
@@ -482,12 +500,13 @@ test('lobby departure, host removal and two-player start enforce membership', as
 })
 
 test('MP-2 #4 PATCH /api/mp/rooms/:id/stance updates intendedStance and validates enum/commit conflict', async () => {
-  const { server, baseUrl } = await startTestServer()
+  const { server, baseUrl, store } = await startTestServer()
   try {
     const { body: r1 } = await createRoom(baseUrl, 'Player A')
     const tokenA = r1.data.me.playerToken
     const roomId = r1.data.room.id
     await joinRoom(baseUrl, roomId, 'Player B')
+    preparePlayingTurn(store, roomId)
 
     const bad = await fetch(`${baseUrl}/api/mp/rooms/${roomId}/stance`, {
       method: 'PATCH',
@@ -506,7 +525,7 @@ test('MP-2 #4 PATCH /api/mp/rooms/:id/stance updates intendedStance and validate
     await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': tokenA },
-      body: JSON.stringify({ stance: 'TRAIN_STUDY' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'TRAIN_STUDY' }),
     })
 
     const afterCommit = await fetch(`${baseUrl}/api/mp/rooms/${roomId}/stance`, {
@@ -526,11 +545,12 @@ test('MP-2 #5 & MP-5: POST /api/mp/rooms/:id/commit resolves turn when all activ
     const { body: r1 } = await createRoom(baseUrl, 'Player A')
     const roomId = r1.data.room.id
     const { body: bJoin } = await joinRoom(baseUrl, roomId, 'Player B')
+    preparePlayingTurn(store, roomId)
 
     const c1 = await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': r1.data.me.playerToken },
-      body: JSON.stringify({ stance: 'HARD_LABOR' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'HARD_LABOR' }),
     })
     assert.equal(c1.status, 200)
     const c1Json = (await c1.json()) as { data: { allCommitted: boolean; resolved: boolean } }
@@ -540,14 +560,14 @@ test('MP-2 #5 & MP-5: POST /api/mp/rooms/:id/commit resolves turn when all activ
     const c1Dup = await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': r1.data.me.playerToken },
-      body: JSON.stringify({ stance: 'LAY_LOW' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'LAY_LOW' }),
     })
     assert.equal(c1Dup.status, 409)
 
     const c2 = await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': bJoin.data!.me.playerToken },
-      body: JSON.stringify({ stance: 'LAY_LOW' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'LAY_LOW' }),
     })
     assert.equal(c2.status, 200)
     const c2Json = (await c2.json()) as {
@@ -565,7 +585,7 @@ test('MP-2 #5 & MP-5: POST /api/mp/rooms/:id/commit resolves turn when all activ
 
 for (const credential of ['missing', 'invalid', 'other room']) {
   test(`MP-7 rejects speed change with ${credential} credential`, async t => {
-    const { server, baseUrl } = await startTestServer()
+    const { server, baseUrl, store } = await startTestServer()
     t.after(() => { server.close() })
     const { body } = await createRoom(baseUrl)
     const headers = new Headers({ 'Content-Type': 'application/json' })
@@ -745,12 +765,13 @@ test('MP-9 rejects ineligible votes and counts concurrent requests by one voter 
 })
 
 test('MP-2 #9 End-to-end 3-player room lifecycle flow across all 8 endpoints', async () => {
-  const { server, baseUrl } = await startTestServer()
+  const { server, baseUrl, store } = await startTestServer()
   try {
     const { body: a } = await createRoom(baseUrl, 'A')
     const roomId = a.data.room.id
     const { body: b } = await joinRoom(baseUrl, roomId, 'B')
     const { body: c } = await joinRoom(baseUrl, roomId, 'C')
+    preparePlayingTurn(store, roomId)
     assert.equal(c.data?.room.status, 'playing')
 
     await fetch(`${baseUrl}/api/mp/rooms/${roomId}/stance`, {
@@ -773,7 +794,7 @@ test('MP-2 #9 End-to-end 3-player room lifecycle flow across all 8 endpoints', a
       await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
-        body: JSON.stringify({ stance: 'HARD_LABOR' }),
+        body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'HARD_LABOR' }),
       })
     }
 
@@ -870,6 +891,7 @@ test('MP-4 #2 Every MP endpoint (GET, PATCH stance, POST commit, POST votekick) 
     const idA = a.data.me.id
     const tokenA = a.data.me.playerToken
     const { body: b } = await joinRoom(baseUrl, roomId, 'B')
+    preparePlayingTurn(store, roomId)
     const idB = b.data!.me.id
 
     currentNow = new Date('2026-12-17T08:01:00.000Z')
@@ -888,7 +910,7 @@ test('MP-4 #2 Every MP endpoint (GET, PATCH stance, POST commit, POST votekick) 
     await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': tokenA },
-      body: JSON.stringify({ stance: 'LAY_LOW' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'LAY_LOW' }),
     })
     assert.equal(store.players.get(idA)?.lastSeenAt, '2026-12-17T08:03:00.000Z')
 
@@ -912,6 +934,7 @@ test('MP-5 #1 Multi-month 3-player synchronous resolve advances month 1 -> 2 and
     const roomId = a.data.room.id
     const { body: b } = await joinRoom(baseUrl, roomId, 'B')
     const { body: c } = await joinRoom(baseUrl, roomId, 'C')
+    preparePlayingTurn(store, roomId)
     const tokens = [a.data.me.playerToken, b.data!.me.playerToken, c.data!.me.playerToken]
 
     // Month 1
@@ -920,7 +943,7 @@ test('MP-5 #1 Multi-month 3-player synchronous resolve advances month 1 -> 2 and
       const res = await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Player-Token': tokens[i]! },
-        body: JSON.stringify({ stance: 'HARD_LABOR' }),
+        body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'HARD_LABOR' }),
       })
       const json = (await res.json()) as { data: { resolved: boolean; myPrivate?: { currentMonth: number } } }
       assert.equal(json.data.resolved, i === 2)
@@ -938,7 +961,7 @@ test('MP-5 #1 Multi-month 3-player synchronous resolve advances month 1 -> 2 and
       await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
-        body: JSON.stringify({ stance: 'TRAIN_STUDY' }),
+        body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'TRAIN_STUDY' }),
       })
     }
     assert.equal(store.rooms.get(roomId)?.currentMonth, 2)
@@ -954,6 +977,7 @@ test('MP-5 #2 Deceased player is skipped on subsequent turns while remaining 2 p
     const roomId = a.data.room.id
     const { body: b } = await joinRoom(baseUrl, roomId, 'B')
     const { body: c } = await joinRoom(baseUrl, roomId, 'C')
+    preparePlayingTurn(store, roomId)
     const idC = c.data!.me.id
 
     // Drop C's health to 1 so HARD_LABOR (-2) + decay causes death on month 1
@@ -965,7 +989,7 @@ test('MP-5 #2 Deceased player is skipped on subsequent turns while remaining 2 p
       await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
-        body: JSON.stringify({ stance: 'HARD_LABOR' }),
+        body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'HARD_LABOR' }),
       })
     }
     assert.equal(store.players.get(idC)?.status, 'deceased')
@@ -975,13 +999,13 @@ test('MP-5 #2 Deceased player is skipped on subsequent turns while remaining 2 p
     await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': a.data.me.playerToken },
-      body: JSON.stringify({ stance: 'LAY_LOW' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'LAY_LOW' }),
     })
     const bCommit2 = (await (
       await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Player-Token': b.data!.me.playerToken },
-        body: JSON.stringify({ stance: 'LAY_LOW' }),
+        body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'LAY_LOW' }),
       })
     ).json()) as { data: { resolved: boolean; myPrivate?: { currentMonth: number } } }
     assert.equal(bCommit2.data.resolved, true)
@@ -996,12 +1020,13 @@ test('MP-5 #3 Fallback rebuilds MpGameState gracefully when legacy row has gameS
   try {
     const { body: a } = await createRoom(baseUrl, 'A')
     const roomId = a.data.room.id
+    preparePlayingTurn(store, roomId)
     store.players.get(a.data.me.id)!.gameState = null
 
     const res = await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': a.data.me.playerToken },
-      body: JSON.stringify({ stance: 'LAY_LOW' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'LAY_LOW' }),
     })
     assert.equal(res.status, 200)
     const json = (await res.json()) as { data: { resolved: boolean; myPrivate?: { currentMonth: number } } }
@@ -1020,6 +1045,7 @@ test('MP-6 #1 & #2: 3/3 HARD_LABOR grants +4 bonus funds while mixed stances gra
     const roomId = a.data.room.id
     const { body: b } = await joinRoom(baseUrl, roomId, 'B')
     const { body: c } = await joinRoom(baseUrl, roomId, 'C')
+    preparePlayingTurn(store, roomId)
     const room = store.rooms.get(roomId)!
     const baseFunds = room.initialStats.funds
     const supportBonus = room.familySupport >= 2 ? 10 : 0
@@ -1029,7 +1055,7 @@ test('MP-6 #1 & #2: 3/3 HARD_LABOR grants +4 bonus funds while mixed stances gra
       await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Player-Token': token },
-        body: JSON.stringify({ stance: 'HARD_LABOR' }),
+        body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'HARD_LABOR' }),
       })
     }
     const afterM1 = store.players.get(a.data.me.id)!.privateState.stats.funds
@@ -1039,17 +1065,17 @@ test('MP-6 #1 & #2: 3/3 HARD_LABOR grants +4 bonus funds while mixed stances gra
     await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': a.data.me.playerToken },
-      body: JSON.stringify({ stance: 'HARD_LABOR' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'HARD_LABOR' }),
     })
     await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': b.data!.me.playerToken },
-      body: JSON.stringify({ stance: 'HARD_LABOR' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'HARD_LABOR' }),
     })
     await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': c.data!.me.playerToken },
-      body: JSON.stringify({ stance: 'LAY_LOW' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'LAY_LOW' }),
     })
     const afterM2 = store.players.get(a.data.me.id)!.privateState.stats.funds
     assert.equal(afterM2, afterM1 + 15 + supportBonus)
@@ -1065,6 +1091,7 @@ test('MP-6 #3 & #4: 2/2 active players (with 1 kicked) get +25% bonus; Shared Re
     const roomId = a.data.room.id
     const { body: b } = await joinRoom(baseUrl, roomId, 'B')
     const { body: c } = await joinRoom(baseUrl, roomId, 'C')
+    preparePlayingTurn(store, roomId)
 
     // Mark C kicked and set A, B respect = 65 (avg >= 60 -> +1 shared rep)
     store.players.get(c.data!.me.id)!.status = 'kicked'
@@ -1078,12 +1105,12 @@ test('MP-6 #3 & #4: 2/2 active players (with 1 kicked) get +25% bonus; Shared Re
     await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': a.data.me.playerToken },
-      body: JSON.stringify({ stance: 'SOCIALIZE' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'SOCIALIZE' }),
     })
     await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': b.data!.me.playerToken },
-      body: JSON.stringify({ stance: 'SOCIALIZE' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'SOCIALIZE' }),
     })
 
     // SOCIALIZE (+3) + Shared Stance (+1) + Shared Rep (+1) = +5 -> 65 + 5 = 70
@@ -1099,12 +1126,12 @@ test('MP-6 #3 & #4: 2/2 active players (with 1 kicked) get +25% bonus; Shared Re
     await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': a.data.me.playerToken },
-      body: JSON.stringify({ stance: 'LAY_LOW' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'LAY_LOW' }),
     })
     await fetch(`${baseUrl}/api/mp/rooms/${roomId}/commit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Player-Token': b.data!.me.playerToken },
-      body: JSON.stringify({ stance: 'LAY_LOW' }),
+      body: JSON.stringify({ expectedMonth: store.rooms.get(roomId)!.currentMonth, stance: 'LAY_LOW' }),
     })
     assert.equal(store.players.get(a.data.me.id)!.privateState.stats.respect, 18)
   } finally {

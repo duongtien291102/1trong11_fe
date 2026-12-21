@@ -1,3 +1,4 @@
+import { changePressures } from './causality.ts'
 import { micros, monthlyCatalog } from './catalog.ts'
 import { matchesConditions } from './events.ts'
 import { random, weighted } from './random.ts'
@@ -11,12 +12,20 @@ interface JournalEvent {
   conditions?: GameEvent['conditions']
 }
 
-export function applyMonthlyEvents(actor: Actor, month: number, stance?: Stance): Entry[] {
+export function applyMonthlyEvents(actor: Actor, month: number, stance?: Stance, recent?: ReadonlySet<string>): Entry[] {
   if (actor.status !== 'IN_PRISON') return []
   const { ambient, passive, seasonal, monthlyConfig: config } = monthlyCatalog
-  const eligible = (event: JournalEvent) => matchesConditions(event.conditions ?? {}, actor, stance)
+  // `recent` holds journal lines the player saw lately; skipping them keeps the month-to-month feed from looping.
+  const fresh = (event: { id: string }) => !recent?.has(event.id)
+  const eligible = (event: JournalEvent) => fresh(event) && matchesConditions(event.conditions ?? {}, actor, stance)
+  function applyPressureFromEffects(effects: Partial<Stats>) {
+    const illnessDelta = (effects.health ?? 0) < 0 ? 12 : (effects.health ?? 0) > 0 ? -8 : 0
+    const tensionDelta = (effects.sanity ?? 0) < 0 || (effects.respect ?? 0) < 0 ? 12 : (effects.sanity ?? 0) > 0 ? -6 : 0
+    if (illnessDelta || tensionDelta) changePressures(actor, { illness: illnessDelta, tension: tensionDelta })
+  }
   function apply(event: JournalEvent, title: string): Entry[] {
     changeStats(actor, event.effects)
+    applyPressureFromEffects(event.effects)
     assess(actor)
     return [{ month, title, text: event.text, eventId: event.id }]
   }
@@ -31,9 +40,11 @@ export function applyMonthlyEvents(actor: Actor, month: number, stance?: Stance)
   if (seasonalPool.length && random(actor) < 0.25) {
     return apply(seasonalPool[Math.floor(random(actor) * seasonalPool.length)]!, 'Chuyện theo mùa')
   }
-  if (micros.length > 0 && random(actor) < 0.35) {
-    const micro = micros[Math.floor(random(actor) * micros.length)]!
+  const microPool = recent ? micros.filter(fresh) : micros
+  if (microPool.length > 0 && random(actor) < 0.35) {
+    const micro = microPool[Math.floor(random(actor) * microPool.length)]!
     changeStats(actor, micro.effects)
+    applyPressureFromEffects(micro.effects)
     assess(actor)
     return [{ month, title: 'Chuyện trong tháng', text: micro.text, eventId: micro.id }]
   }

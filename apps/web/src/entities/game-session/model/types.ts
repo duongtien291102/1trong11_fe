@@ -68,10 +68,29 @@ export type CrimeCategory =
   | 'NARCOTICS'
   | 'ORGANIZED_SPECIAL'
 
+export type CastRole = 'cellBoss' | 'cellmate' | 'guard'
+
 export interface PrisonCast {
   cellBoss: string
   cellmate: string
   guard: string
+}
+
+export interface ActorRelationships {
+  cellBoss: number
+  cellmate: number
+  guard: number
+}
+
+export interface ActorPressures {
+  illness: number
+  tension: number
+}
+
+export interface PendingCause {
+  originMonth: number
+  causeText: string
+  sourceEventId: string
 }
 
 export interface ConsequenceTagDefinition {
@@ -110,10 +129,13 @@ export interface PendingEffect {
   triggerMonth: number
   effects: Effects
   sourceEventId: string
+  triggerEventId?: string
+  causeText?: string
+  originMonth?: number
 }
 export interface Stats { health: number; sanity: number; rehab: number; respect: number; funds: number }
 export interface Flags { gangTier: number; familySupport: number; strikes: number; solitaryMonths: number; isSnitch: boolean; isWrongful: boolean; hasInmateContact?: boolean }
-export interface Entry { month: number; title: string; text: string; kind?: 'fact' | 'note' | 'month'; eventId?: string }
+export interface Entry { month: number; title: string; text: string; kind?: 'fact' | 'note' | 'month' | 'quarter'; eventId?: string; choice?: string; cause?: string }
 export interface Actor {
   id: string; name: string; countryId: CountryId; crimeId: string; stats: Stats; flags: Flags
   status: 'IN_PRISON' | 'RELEASED' | Ending
@@ -125,6 +147,9 @@ export interface Actor {
   rngState?: RNGState
   tags?: PlayerTagState[]
   cast?: PrisonCast
+  relationships?: ActorRelationships
+  pressures?: ActorPressures
+  choiceHistory?: string[]
 }
 export type ReflectionMilestone = 'INTAKE' | 'MONTH_3' | 'RELEASE'
 export interface Meta { isFirstRun: boolean; hasCompletedRun: boolean; unlockedCountries: CountryId[] }
@@ -135,12 +160,16 @@ export interface Run {
   currentPhase?: SimulationPhase
   pendingEventId?: string | null
   pendingChoiceId?: string | null
+  pendingCause?: PendingCause | null
   pendingEffects?: PendingEffect[]
   rngState?: RNGState
   lastResolvedMonth?: number
+  openingChoice?: { month: number; choice: string; outcome: string; delta: Stats; unread: boolean }
   pendingReflection?: ReflectionMilestone | null
   completedReflections?: ReflectionMilestone[]
   finalReflection?: string
+  /** Player stats at the start of the current quarter; used for the 3-month recap entry. */
+  quarterStart?: Stats
   eventLog: Entry[]; microEventLog: Entry[]; pauseReason: string
 }
 export interface Special {
@@ -149,7 +178,24 @@ export interface Special {
   failEffects?: { health: number; strikes: number; solitaryMonths: number; addSentenceMonths: number }
   triggerRecidivism?: boolean
 }
-export interface Effects { stats?: Partial<Stats>; flags?: Partial<Flags>; special?: Special }
+export interface Effects {
+  stats?: Partial<Stats>
+  flags?: Partial<Flags>
+  special?: Special
+  relationships?: Partial<ActorRelationships>
+  pressures?: Partial<ActorPressures>
+}
+export interface DelayedEffectSpec {
+  delayMonths: number
+  effects?: Effects
+  triggerEventId?: string
+  causeText: string
+}
+export interface ChoiceRelationshipRequirement {
+  role: CastRole
+  min?: number
+  max?: number
+}
 export interface ChoiceTagDelta {
   add?: ConsequenceTagId[]
   remove?: ConsequenceTagId[]
@@ -165,9 +211,11 @@ export interface Choice {
   log: string
   dynamicCost?: boolean
   requireArchetype?: ChoiceArchetypeRequirement
+  requireRelationship?: ChoiceRelationshipRequirement
   archetypeDelta?: Partial<ArchetypeScores>
   logByArchetype?: Partial<Record<Archetype, string>>
   tags?: ChoiceTagDelta
+  delayed?: DelayedEffectSpec[]
   effects: Effects
 }
 export type PlayerAction =
@@ -185,7 +233,7 @@ export interface SimulationResult {
   phase: SimulationPhase
   error?: string
 }
-export type Clause = Record<string, number | string | boolean | string[] | undefined>
+export type Clause = Record<string, number | string | boolean | string[] | Record<string, number> | undefined>
 export interface FactItem {
   id: string; countryId: CountryId; category: FactGroup; text: string
   referenceDate: string; status: string; sourceIds: string[]; displaySlot: string; collectionStatus: 'DONE' | 'TO_VERIFY'

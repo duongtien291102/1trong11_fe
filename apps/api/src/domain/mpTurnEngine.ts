@@ -163,6 +163,10 @@ export function resolveMpPlayerMonth(
   if (next.player.status !== 'in_prison') return next
 
   next.currentMonth += 1
+  for (const memory of next.transferMemories ?? []) {
+    if (memory.month === prev.currentMonth) pushMpLog(next, next.currentMonth, 'Chuyện tháng trước', memory.text)
+  }
+  delete next.transferMemories
   next.currentStance = stance
   const p = next.player
   const month = next.currentMonth
@@ -172,8 +176,9 @@ export function resolveMpPlayerMonth(
   // 1. Trigger scheduled pendingEffects for this month
   const remainingPending: MpPendingEffect[] = []
   for (const eff of next.pendingEffects) {
-    if (eff.triggerMonth === month && eff.stats) {
-      addSuppressedStat(p.stats, eff.stats)
+    if (eff.triggerMonth === month) {
+      if (eff.stats) addSuppressedStat(p.stats, eff.stats)
+      if (eff.note) pushMpLog(next, month, 'Hệ quả nhân quả', eff.note)
     } else if (eff.triggerMonth > month) {
       remainingPending.push(eff)
     }
@@ -634,7 +639,9 @@ export function resolveSharedMpDilemma(
       }
     }
 
-    for (const { state } of cloned) {
+    for (const [index, { state }] of cloned.entries()) {
+      state.interrogationResult = { text:state.eventLog[state.eventLog.length - 1]!.text,
+        before:entries[index]!.state.player.sentenceRemaining, after:state.player.sentenceRemaining, read:false }
       state.interrogationResolved = true
       state.dilemmaChoice = null
       state.lastRoomAlert = roomAlert
@@ -736,6 +743,11 @@ export function resolveSharedMpDilemma(
       } else if (choiceId === 'LOOT_COMMISSARY') {
         addMpStrike(state.player, 1)
         addSuppressedStat(state.player.stats, { funds: 110, health: -14, rehab: -10 })
+        state.pendingEffects.push({
+          triggerMonth: month + 2,
+          stats: { funds: -35, rehab: -5 },
+          note: `Hệ quả từ Tháng ${month}: Đợt kiểm kê sau bạo loạn phát hiện hàng căng-tin giấu dưới phản của bạn (−35 Funds, −5 Cải tạo).`,
+        })
         pushMpLog(state, month, 'Hôi của giữa biển lửa', 'Bạn vơ vét kho căng-tin kiếm +110 Funds nhưng dính dùi cui và +1 vi phạm.')
       } else {
         addMpStrike(state.player, 1)
@@ -755,6 +767,11 @@ export function resolveSharedMpDilemma(
           state.player.flags.isSnitch = true
           addUniqueTag(state.player.consequenceTags, 'BETRAYER')
           addSuppressedStat(state.player.stats, { funds: 180, rehab: 15, sanity: -8 })
+          state.pendingEffects.push({
+            triggerMonth: month + 2,
+            stats: { sanity: -10, respect: -12 },
+            note: `Hệ quả từ Tháng ${month}: Tin bạn mật báo vụ vượt ngục lan khắp khu giam — cả dãy buồng quay lưng cô lập bạn (−12 Uy tín, −10 Tinh thần).`,
+          })
           if (state.player.sentenceRemaining === 0) {
             state.player.status = 'released'
             state.phase = 'POST_RELEASE'
@@ -845,9 +862,23 @@ export function applyMpInmateTransfer(
   const actor = structuredClone(actorPrev)
   const target = structuredClone(targetPrev)
 
+  const messages: Record<MpTransferAction, [string, string]> = {
+    GIFT_FUNDS: [`Nhớ khoản tiền bạn đã chia, ${target.player.name} để dành cho bạn một chỗ lúc điểm danh.`, `Khoản tiền ${actor.player.name} chia tháng trước giúp bạn bớt lo khi đến lượt mua đồ.`],
+    SMUGGLE_MEDS: [`${target.player.name} gặp bạn ở sân trại và nhắc lại lần bạn chia thuốc.`, `Khi gặp lại ${actor.player.name}, bạn vẫn nhớ lần được chia thuốc tháng trước.`],
+    EXTORT_CELLMATE: [`Từ sau vụ ép nộp tiền, ${target.player.name} thường tránh chỗ bạn ngồi.`, `Sau lần bị ép nộp tiền, bạn giữ khoảng cách với ${actor.player.name}.`],
+  }
+  const [sent, received] = messages[action]
+  actor.transferMemories = [...(actor.transferMemories ?? []), { month: roomMonth, text: sent }]
+  target.transferMemories = [...(target.transferMemories ?? []), { month: roomMonth, text: received }]
+
   if (action === 'GIFT_FUNDS') {
     addSuppressedStat(actor.player.stats, { funds: -40, respect: 3 })
     addSuppressedStat(target.player.stats, { funds: 35, sanity: 3 })
+    actor.pendingEffects.push({
+      triggerMonth: roomMonth + 2,
+      stats: { sanity: 4, respect: 3 },
+      note: `Hệ quả từ Tháng ${roomMonth}: ${target.player.name} nhớ khoản tiền bạn chia, đứng ra đỡ lời cho bạn trong sân trại (+4 Tinh thần, +3 Uy tín).`,
+    })
     pushMpLog(actor, roomMonth, 'Tuồn tiền nội bộ', `Bạn lén chuyển cho ${target.player.name} 35 Funds (mất 5 phế ngầm).`)
     pushMpLog(target, roomMonth, 'Tiếp tế từ bạn cùng buồng', `${actor.player.name} lén nhét cho bạn +35 Funds dưới nệm.`)
     actor.transferMonth = roomMonth
@@ -857,6 +888,11 @@ export function applyMpInmateTransfer(
   if (action === 'SMUGGLE_MEDS') {
     addSuppressedStat(actor.player.stats, { funds: -45, respect: 5 })
     addSuppressedStat(target.player.stats, { health: 12, sanity: 4 })
+    actor.pendingEffects.push({
+      triggerMonth: roomMonth + 2,
+      stats: { health: 4, sanity: 5 },
+      note: `Hệ quả từ Tháng ${roomMonth}: ${target.player.name} chia lại suất ăn nóng trả ơn lần bạn tuồn thuốc cứu nguy (+4 Sức khỏe, +5 Tinh thần).`,
+    })
     pushMpLog(actor, roomMonth, 'Cứu thuốc bạn tù', `Bạn chi 45 Funds mua kháng sinh lậu cứu ${target.player.name}.`)
     pushMpLog(target, roomMonth, 'Thuốc cấp cứu ngầm', `${actor.player.name} chia thuốc lậu giúp bạn hồi +12 Sức khỏe.`)
     actor.transferMonth = roomMonth
@@ -866,6 +902,11 @@ export function applyMpInmateTransfer(
   // EXTORT_CELLMATE
   addSuppressedStat(actor.player.stats, { funds: 30, respect: 4, rehab: -4 })
   addSuppressedStat(target.player.stats, { funds: -30, sanity: -8, respect: -3 })
+  actor.pendingEffects.push({
+    triggerMonth: roomMonth + 2,
+    stats: { health: -6, sanity: -6 },
+    note: `Hệ quả từ Tháng ${roomMonth}: Sau vụ ép nộp tiền, ${target.player.name} xì tin cho nhóm buồng bên chặn đánh bạn lúc tắm (−6 Sức khỏe, −6 Tinh thần).`,
+  })
   pushMpLog(actor, roomMonth, 'Trấn lột cùng buồng', `Bạn ép ${target.player.name} nộp 30 Funds tiền bảo kê chỗ ngủ.`)
   pushMpLog(target, roomMonth, 'Bị bạn cùng buồng chèn ép', `${actor.player.name} dùng số má trấn lột của bạn 30 Funds!`)
   actor.transferMonth = roomMonth

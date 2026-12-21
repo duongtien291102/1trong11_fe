@@ -62,6 +62,11 @@ for (const ev of [...ambient, ...passive, ...seasonal, ...events]) {
     for (const tid of [...(ch.tags?.add ?? []), ...(ch.tags?.remove ?? [])]) {
       if (!validTags.has(tid)) errors.push(`[INVALID CHOICE TAG] ${ev.id} -> ${tid}`);
     }
+    for (const d of ch.delayed ?? []) {
+      if (d.triggerEventId && !eventIds.has(d.triggerEventId)) {
+        errors.push(`[INVALID DELAYED EVENT] ${ev.id} -> ${d.triggerEventId}`);
+      }
+    }
   }
 }
 checkUniqueIds(facts, "facts.json");
