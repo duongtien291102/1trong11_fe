@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   applyMpInmateTransfer,
+  applyMpOutsideAction,
   buildInitialMpGameState,
   resolveMpPlayerMonth,
 } from '../src/domain/mpTurnEngine.ts'
@@ -46,4 +47,27 @@ test('MP inmate transfer schedules delayed causality effect with co-defendant na
     m3.eventLog.some(e => e.title === 'Hệ quả nhân quả' && e.text.includes('Hải')),
     'Expected delayed causality log entry naming co-defendant Hải at month 3',
   )
+})
+
+test('MP outside action RAID_STASH schedules delayed causality for actor and remaining inmates', () => {
+  const actor = buildInitialMpGameState({
+    roomSeed: 'mp-outside-1', playerId: 'p1', displayName: 'Long', countryId: 'US',
+    crimeId: 'FRAUD', sentenceTotal: 36,
+    initialStats: { health: 80, sanity: 80, rehab: 60, respect: 50, funds: 100 },
+    familySupport: 2, gangTier: 0, isWrongful: false,
+  })
+  actor.player.status = 'released'
+  const inmate = buildInitialMpGameState({
+    roomSeed: 'mp-outside-1', playerId: 'p2', displayName: 'Nam', countryId: 'US',
+    crimeId: 'FRAUD', sentenceTotal: 36,
+    initialStats: { health: 80, sanity: 80, rehab: 60, respect: 50, funds: 100 },
+    familySupport: 2, gangTier: 0, isWrongful: false,
+  })
+  const { actor: afterActor, updatedActives } = applyMpOutsideAction(actor, [inmate], null, 'RAID_STASH', 4)
+  assert.equal(afterActor.pendingEffects.length, 1)
+  assert.equal(afterActor.pendingEffects[0]?.triggerMonth, 6)
+  assert.ok(afterActor.pendingEffects[0]?.note?.includes('Hệ quả từ Tháng 4'))
+  const afterInmate = updatedActives.get('p2')!
+  assert.equal(afterInmate.pendingEffects.length, 1)
+  assert.ok(afterInmate.pendingEffects[0]?.note?.includes('Long'))
 })

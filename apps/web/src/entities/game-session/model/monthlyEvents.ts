@@ -12,20 +12,30 @@ interface JournalEvent {
   conditions?: GameEvent['conditions']
 }
 
+const ILLNESS_RE = /ho\b|sốt|lạnh|ốm|cúm|cảm|mệt|kiệt|đau|bụng|phổi|da\b|dị ứng|muỗi|ẩm|mốc|mất ngủ|thiếu ngủ|ngất|bệnh|trạm xá|y tế|thuốc|nước bẩn|ôi|thiu|đói|rét|nắng|viêm|nhiễm|nôn|tiêu chảy/i
+const TENSION_RE = /đánh|cãi|xích mích|đe dọa|lục soát|khám|cúp nước|mất đồ|trộm|băng|dao|còi|chèn ép|bắt nạt|phạt|biên bản|hăm dọa|thù|phản bội|hàng cấm|lậu|nợ|căng thẳng|gầm ghè|ẩu đả|xô xát|máu|quản giáo|kiểm tra|cách ly|biệt giam/i
+
+function applyPressureFromEvent(actor: Actor, text: string, effects: Partial<Stats>) {
+  const isIllness = ILLNESS_RE.test(text)
+  const isTension = TENSION_RE.test(text)
+  let illnessDelta = 0
+  let tensionDelta = 0
+  if ((effects.health ?? 0) < 0) illnessDelta = isIllness ? 14 : isTension ? 4 : 9
+  else if ((effects.health ?? 0) > 0) illnessDelta = -8
+  if ((effects.sanity ?? 0) < 0 || (effects.respect ?? 0) < 0) tensionDelta = isTension ? 14 : isIllness ? 4 : 9
+  else if ((effects.sanity ?? 0) > 0) tensionDelta = -6
+  if (illnessDelta || tensionDelta) changePressures(actor, { illness: illnessDelta, tension: tensionDelta })
+}
+
 export function applyMonthlyEvents(actor: Actor, month: number, stance?: Stance, recent?: ReadonlySet<string>): Entry[] {
   if (actor.status !== 'IN_PRISON') return []
   const { ambient, passive, seasonal, monthlyConfig: config } = monthlyCatalog
   // `recent` holds journal lines the player saw lately; skipping them keeps the month-to-month feed from looping.
   const fresh = (event: { id: string }) => !recent?.has(event.id)
   const eligible = (event: JournalEvent) => fresh(event) && matchesConditions(event.conditions ?? {}, actor, stance)
-  function applyPressureFromEffects(effects: Partial<Stats>) {
-    const illnessDelta = (effects.health ?? 0) < 0 ? 12 : (effects.health ?? 0) > 0 ? -8 : 0
-    const tensionDelta = (effects.sanity ?? 0) < 0 || (effects.respect ?? 0) < 0 ? 12 : (effects.sanity ?? 0) > 0 ? -6 : 0
-    if (illnessDelta || tensionDelta) changePressures(actor, { illness: illnessDelta, tension: tensionDelta })
-  }
   function apply(event: JournalEvent, title: string): Entry[] {
     changeStats(actor, event.effects)
-    applyPressureFromEffects(event.effects)
+    applyPressureFromEvent(actor, event.text, event.effects)
     assess(actor)
     return [{ month, title, text: event.text, eventId: event.id }]
   }
@@ -44,7 +54,7 @@ export function applyMonthlyEvents(actor: Actor, month: number, stance?: Stance,
   if (microPool.length > 0 && random(actor) < 0.35) {
     const micro = microPool[Math.floor(random(actor) * microPool.length)]!
     changeStats(actor, micro.effects)
-    applyPressureFromEffects(micro.effects)
+    applyPressureFromEvent(actor, micro.text, micro.effects)
     assess(actor)
     return [{ month, title: 'Chuyện trong tháng', text: micro.text, eventId: micro.id }]
   }

@@ -929,8 +929,18 @@ export function applyMpOutsideAction(
     addSuppressedStat(actor.player.stats, { funds: 150, respect: -15 })
     const alert = `Tin dữ từ ngoài song sắt: ${actor.player.name} vừa ra ngoài đã đào trộm sạch quỹ đen chung rồi cắt đứt liên lạc!`
     pushMpLog(actor, roomMonth, 'Độc chiếm quỹ đen', 'Bạn cuỗm trọn +150 Funds từ bãi giấu chung mặc xác đồng bọn còn trong tù.')
+    actor.pendingEffects.push({
+      triggerMonth: roomMonth + 2,
+      stats: { sanity: -10, funds: -40 },
+      note: `Hệ quả từ Tháng ${roomMonth}: Đồng bọn cũ gửi lời đe dọa ra ngoài sau vụ bạn cuỗm quỹ đen chung (−40 Funds, −10 Tinh thần).`,
+    })
     for (const st of updatedActives.values()) {
       addSuppressedStat(st.player.stats, { sanity: -14, funds: -25 })
+      st.pendingEffects.push({
+        triggerMonth: roomMonth + 2,
+        stats: { respect: 4 },
+        note: `Hệ quả từ Tháng ${roomMonth}: Cả buồng biết ${actor.player.name} phản bội — các anh em còn lại đứng về phía bạn (+4 Uy tín).`,
+      })
       st.lastRoomAlert = alert
       pushMpLog(st, roomMonth, 'Bị đồng phạm ngoài đời cuỗm quỹ', `${actor.player.name} đã vét sạch chỗ giấu tiền chung (−25 Funds, −14 Tinh thần)!`)
     }
@@ -945,6 +955,11 @@ export function applyMpOutsideAction(
     addSuppressedStat(actor.player.stats, { funds: -30, sanity: 5 })
     addSuppressedStat(target.player.stats, { funds: 45, sanity: 8 })
     const alert = `Hậu phương đồng phạm: ${actor.player.name} từ bên ngoài gửi bưu phẩm tiếp tế vào buồng cho ${target.player.name}.`
+    target.pendingEffects.push({
+      triggerMonth: roomMonth + 2,
+      stats: { sanity: 6, health: 4 },
+      note: `Hệ quả từ Tháng ${roomMonth}: Gói tiếp tế ${actor.player.name} gửi từ ngoài giúp bạn giữ vững sức lực qua kỳ điểm danh (+4 Sức khỏe, +6 Tinh thần).`,
+    })
     pushMpLog(actor, roomMonth, 'Gửi quà tiếp tế vào trại', `Bạn chi 30 Funds gửi gói đồ và +45 Funds lưu ký tiếp sức cho ${target.player.name}.`)
     pushMpLog(target, roomMonth, 'Quà nghĩa khí từ ngoài cổng trại', `${actor.player.name} không quên anh em — gửi vào cho bạn +45 Funds và +8 Tinh thần!`)
     target.lastRoomAlert = alert
@@ -958,6 +973,11 @@ export function applyMpOutsideAction(
   if (rolled.value < 0.7) {
     addSuppressedStat(target.player.stats, { funds: 90, respect: 6, rehab: -5 })
     const alert = `Đường dây vượt tường rào: Kiện hàng lậu từ bên ngoài đã lọt trót lọt vào tay ${target.player.name}!`
+    target.pendingEffects.push({
+      triggerMonth: roomMonth + 2,
+      stats: { respect: 5, sanity: -4 },
+      note: `Hệ quả từ Tháng ${roomMonth}: Đường dây hàng lậu của ${actor.player.name} nâng vị thế của bạn trong trại nhưng luôn bị dòm ngó (+5 Uy tín, −4 Tinh thần).`,
+    })
     pushMpLog(actor, roomMonth, 'Tuồn hàng lậu trót lọt', `Chuyến hàng ngầm của bạn giúp ${target.player.name} kiếm +90 Funds.`)
     pushMpLog(target, roomMonth, 'Nhận hàng lậu từ đồng phạm cũ', `${actor.player.name} tuồn hàng qua tường rào cho bạn (+90 Funds, +6 Uy tín).`)
     target.lastRoomAlert = alert
@@ -968,6 +988,11 @@ export function applyMpOutsideAction(
   addMpStrike(target.player, 1)
   addSuppressedStat(target.player.stats, { sanity: -8, rehab: -6 })
   const alert = `Bể mánh tuồn hàng: Chó nghiệp vụ đánh hơi được gói hàng lậu gửi từ bên ngoài cho ${target.player.name}!`
+  target.pendingEffects.push({
+    triggerMonth: roomMonth + 2,
+    stats: { rehab: -6, sanity: -6 },
+    note: `Hệ quả từ Tháng ${roomMonth}: Vụ hàng lậu của ${actor.player.name} bị bắt khiến bạn bị đưa vào danh sách kiểm soát đặc biệt (−6 Cải tạo, −6 Tinh thần).`,
+  })
   pushMpLog(actor, roomMonth, 'Chuyến hàng lậu bị tóm', `Gói hàng gửi vào cho ${target.player.name} bị an ninh cổng trại chặn bắt.`)
   pushMpLog(target, roomMonth, 'Liên lụy vì hàng lậu ngoài gửi vào', `Gói hàng lậu ${actor.player.name} gửi vào bị lộ khiến bạn dính +1 vi phạm!`)
   target.lastRoomAlert = alert

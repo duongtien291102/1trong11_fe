@@ -13913,6 +13913,9 @@
             "health": -14,
             "rehab": 12,
             "sanity": 4
+          },
+          "relationships": {
+            "cellBoss": -2
           }
         },
         "log": "Một cú đấm lén vào mạng sườn làm bạn gục xuống nền gạch ướt, nhưng sợi xích của ông trùm cũ chính thức đứt đoạn.",
@@ -13928,6 +13931,9 @@
             "sanity": -12,
             "funds": 130,
             "respect": 10
+          },
+          "relationships": {
+            "cellBoss": 2
           }
         },
         "log": "Suốt 12 tiếng mồ hôi lạnh vã như tắm vì sợ bục vỏ bọc cao su trong ruột, bạn sống sót lấy được khoản tiền bịt miệng.",
@@ -13946,6 +13952,10 @@
             "respect": 18,
             "sanity": 6,
             "health": -6
+          },
+          "relationships": {
+            "guard": 2,
+            "cellBoss": -3
           }
         },
         "log": "Ánh mắt tàn nhẫn của bạn làm gã đàn em khiếp đảm nuốt ngược món hàng, nhắn rõ ra ngoài rằng bạn không còn là con rối của ai.",
@@ -13989,6 +13999,11 @@
             "rehab": 14,
             "sanity": 8,
             "health": -6
+          },
+          "relationships": {
+            "cellmate": 3,
+            "cellBoss": -3,
+            "guard": 2
           }
         },
         "log": "{{cellmate}} được tiêm thuốc giải độc sống lại ở phút cuối. Bạn chịu ánh mắt căm hận của nhóm buôn hàng nhưng cứu được một mạng người.",
@@ -14008,6 +14023,10 @@
             "sanity": -14,
             "respect": 14,
             "rehab": -6
+          },
+          "relationships": {
+            "cellBoss": 2,
+            "cellmate": -1
           }
         },
         "log": "Hai bàn tay bạn run rẩy đầy dịch nôn mửa suốt bốn tiếng đồng hồ giữ nhịp thở cho {{cellmate}} qua cơn thập tử nhất sinh.",
@@ -14048,6 +14067,9 @@
             "funds": 150,
             "sanity": -6,
             "rehab": -8
+          },
+          "relationships": {
+            "cellmate": 3
           }
         },
         "log": "Một nửa bị ăn chặn, nhưng khoản tiền tuồn ngược vào sổ lưu ký đủ giúp bạn sống dư dả suốt mấy năm tù.",
@@ -14061,6 +14083,9 @@
           "stats": {
             "sanity": 8,
             "rehab": 10
+          },
+          "relationships": {
+            "cellmate": -1
           }
         },
         "log": "Khi móng cọc bê tông đóng xuống khu đất cũ, bạn biết không còn ai có thể dùng tang vật đó kéo bạn vào tù lần nữa.",
@@ -14681,6 +14706,9 @@
           "stats": {
             "sanity": -18,
             "rehab": 10
+          },
+          "relationships": {
+            "guard": 1
           }
         },
         "log": "Nỗi đau tột cùng hóa thành lời thề sống sót bước ra khỏi cánh cổng này để thắp nén nhang muộn.",
@@ -14695,6 +14723,9 @@
             "sanity": -25,
             "health": -10,
             "rehab": -6
+          },
+          "relationships": {
+            "guard": -1
           }
         },
         "log": "Dùi cui cao su giáng xuống bả vai kéo bạn gục trên nền đất. Không có nỗi tù đày nào tàn nhẫn bằng phút giây bất hiếu bất lực ấy.",
