@@ -1,3 +1,4 @@
+import { changePressures, changeRelationships } from './causality.ts'
 import { country, purchaseRiskChance, purchases, statNames } from './catalog.ts'
 import { random } from './random.ts'
 import type { Actor, Archetype, ArchetypeScores, AutoCanteenSettings, Phase, Purchase, Stance, Stats } from './types.ts'
@@ -145,9 +146,13 @@ export function purchaseWithOutcome(a: Actor, action: Purchase, month: number): 
     if (risk > 0 && random(a) < risk) {
       strike(a, 1)
       removeGoodConductOnStrike(a, month)
+      changePressures(a, { tension: 12 })
+      changeRelationships(a, { guard: -1 })
       return { ok: true, caught: true, outcomeNote: 'Bị quản giáo nhắc nhở vì trao đổi đồ lén (+1 vi phạm).' }
     }
-    return { ok: true, outcomeNote: 'Giao dịch kín đáo với bạn tù diễn ra êm thấm.' }
+    changePressures(a, { tension: -12 })
+    changeRelationships(a, { cellBoss: 1, cellmate: 1 })
+    return { ok: true, outcomeNote: 'Giao dịch kín đáo với bạn tù diễn ra êm thấm — hạ căng thẳng buồng giam.' }
   }
 
   if (action === 'bm_burner_phone') {
@@ -155,10 +160,13 @@ export function purchaseWithOutcome(a: Actor, action: Purchase, month: number): 
       changeStats(a, { funds: -item.cost, rehab: -6 })
       strike(a, 1)
       removeGoodConductOnStrike(a, month)
+      changePressures(a, { tension: 18 })
+      changeRelationships(a, { guard: -2 })
       return { ok: true, caught: true, outcomeNote: 'Bị khám buồng đột xuất — tịch thu điện thoại lậu (+1 vi phạm, −6 cải tạo).' }
     }
     changeStats(a, { ...item.stats, funds: -item.cost })
     if (a.flags.familySupport < 3) a.flags.familySupport++
+    changePressures(a, { tension: 6 })
     return { ok: true, outcomeNote: 'Giữ được liên lạc bí mật với bên ngoài qua điện thoại lậu.' }
   }
 
@@ -168,8 +176,11 @@ export function purchaseWithOutcome(a: Actor, action: Purchase, month: number): 
       changeStats(a, { health: -5 })
       strike(a, 1)
       removeGoodConductOnStrike(a, month)
+      changePressures(a, { illness: 10, tension: 14 })
+      changeRelationships(a, { guard: -1 })
       return { ok: true, caught: true, outcomeNote: 'Mùi rượu tự ủ bị phát hiện khi điểm danh (+1 vi phạm, −5 sức khỏe).' }
     }
+    changePressures(a, { illness: 6, tension: -8 })
     return { ok: true, outcomeNote: 'Tạm quên áp lực song sắt trong một đêm.' }
   }
 
@@ -178,9 +189,13 @@ export function purchaseWithOutcome(a: Actor, action: Purchase, month: number): 
       changeStats(a, { funds: -item.cost, rehab: -5 })
       strike(a, 2)
       removeGoodConductOnStrike(a, month)
+      changePressures(a, { tension: 24 })
+      changeRelationships(a, { guard: -3, cellBoss: -1 })
       return { ok: true, caught: true, outcomeNote: 'Đường dây tuồn hàng bị lộ — bạn bị bắt quả tang (+2 vi phạm).' }
     }
     changeStats(a, { ...item.stats, funds: -item.cost })
+    changePressures(a, { tension: 10 })
+    changeRelationships(a, { cellBoss: 2 })
     if (country(a.countryId).gameplayTuning.features.hasGangs) {
       grantGangProtectionTag(a, month)
       return { ok: true, outcomeNote: 'Móc nối thành công — nhận được sự bảo kê băng đảng trong 12 tháng.' }
@@ -189,10 +204,33 @@ export function purchaseWithOutcome(a: Actor, action: Purchase, month: number): 
   }
 
   changeStats(a, { ...item.stats, funds: -item.cost })
-  if (action === 'letter') a.flags.familySupport++
-  if (action === 'us_phone_card' && a.flags.familySupport < 3) a.flags.familySupport++
+  if (action === 'medicine') {
+    changePressures(a, { illness: -35 })
+    return { ok: true, outcomeNote: 'Thuốc giúp cắt cơn sốt và hạ mạnh mầm bệnh tích tụ.' }
+  }
+  if (action === 'vn_care_pack' || action === 'us_commissary_snack' || action === 'no_grocery_cook' || action === 'sv_ration_trade') {
+    changePressures(a, { illness: -18, tension: -6 })
+    if (action === 'sv_ration_trade') changeRelationships(a, { cellmate: 1 })
+  }
+  if (action === 'sv_cell_protection') {
+    changePressures(a, { tension: -18 })
+    changeRelationships(a, { cellBoss: 1 })
+  }
+  if (action === 'inmate_laundry') changePressures(a, { illness: -10 })
+  if (action === 'letter') {
+    a.flags.familySupport++
+    changePressures(a, { tension: -8 })
+  }
+  if (action === 'us_phone_card' && a.flags.familySupport < 3) {
+    a.flags.familySupport++
+    changePressures(a, { tension: -8 })
+  }
   if (action === 'lawyer') a.lawyerBonus = Math.min(.15, a.lawyerBonus + .05)
-  if (action === 'discipline') strike(a, -1)
+  if (action === 'discipline') {
+    strike(a, -1)
+    changePressures(a, { tension: -12 })
+    changeRelationships(a, { guard: 1 })
+  }
   return { ok: true }
 }
 
@@ -216,16 +254,24 @@ export function increaseSentence(a: Actor, months: number) {
 }
 function applyStance(a: Actor, stance: Stance) {
   switch (stance) {
-    case 'HARD_LABOR': changeStats(a,{rehab:2,funds:15,health:-2}); break
+    case 'HARD_LABOR':
+      changeStats(a,{rehab:2,funds:15,health:-2})
+      changePressures(a, { illness: 4 })
+      break
     case 'TRAIN_STUDY': {
       const extra = a.stats.funds >= 10
       changeStats(a,{health: extra ? 2 : 1, funds: extra ? -5 : 0, sanity:2, rehab:1})
+      changePressures(a, { illness: -6, tension: -4 })
       break
     }
-    case 'LAY_LOW': changeStats(a,{sanity:1,rehab:1,respect:-1}); break
+    case 'LAY_LOW':
+      changeStats(a,{sanity:1,rehab:1,respect:-1})
+      changePressures(a, { illness: -5, tension: -8 })
+      break
     case 'SOCIALIZE': {
       const paid = a.stats.funds >= 10
       changeStats(a, { respect: paid ? 3 : 1, rehab: -1, funds: paid ? -10 : 0 })
+      changePressures(a, { tension: 5 })
       if (a.stats.rehab < 35 && random(a) < .08) strike(a, 1)
       break
     }

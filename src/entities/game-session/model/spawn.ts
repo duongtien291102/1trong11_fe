@@ -1,3 +1,4 @@
+import { defaultPressures, defaultRelationships } from './causality.ts'
 import { countries, country, crimes, ids } from './catalog.ts'
 import { migrateRngState, random, seedValue, weighted } from './random.ts'
 import { defaultArchetypeScores } from './rules.ts'
@@ -101,12 +102,15 @@ export function spawn(seed: string, meta: Meta, requested?: CountryId, name?: st
       rngState: migrateRngState(seedValue(seed + ':' + id)),
       tags: [],
       cast: generateCast(id, { rng: seedValue(seed + ':cast:' + id) }),
+      relationships: defaultRelationships(),
+      pressures: defaultPressures(),
+      choiceHistory: [],
     }
   }
   const player = person(home,true)
   const npcs = ids.filter(id => id !== home).map(id => person(id,false))
   return { version: '2.4', seed, meta: structuredClone(meta), settings: { showRealWorldFacts: true }, player, npcs,
-    currentPhase: 'WAITING_FOR_STANCE', pendingEventId: null, pendingChoiceId: null, pendingEffects: [],
+    currentPhase: 'WAITING_FOR_STANCE', pendingEventId: null, pendingChoiceId: null, pendingCause: null, pendingEffects: [],
     rngState: { ...player.rngState! }, lastResolvedMonth: -1,
     comparison: structuredClone([player,...npcs]), comparisonMonth: 0, currentMonth: 0, phase: 'EARLY', currentStance: 'LAY_LOW',
     pending: null, ending: null, eventLog: [{ month: 0,title: 'Nhập trại',text: `${player.name} · ${country(home).name} · ${profile.name}` }], microEventLog: [], pauseReason: 'Nhập trại · chọn chế độ sinh hoạt để bắt đầu.' }

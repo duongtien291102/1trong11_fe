@@ -10,6 +10,8 @@ import {
   gameSession,
   getDominantArchetype,
   isPeacemaker,
+  pressureWarnings,
+  relationshipStatus,
   stanceNames,
   statNames,
   type FactGroup,
@@ -140,20 +142,20 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
                 </div>
               ))}
             </div>
+            <fieldset>
+              <legend>Sinh hoạt tháng 1</legend>
+              {Object.entries(stanceNames).map(([key,label]) => (
+                <label key={key} className="stance-pill">
+                  <input type="radio" name="opening-stance" checked={run.currentStance === key}
+                    onChange={() => gameSession.getState().setStance(key as typeof run.currentStance)} /> {label}
+                </label>
+              ))}
+            </fieldset>
             <div className="intake-actions">
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  if ((run.completedReflections ?? []).includes('INTAKE')) {
-                    gameSession.getState().play()
-                  } else {
-                    gameSession.getState().openReflection('INTAKE')
-                  }
-                }}
-              >
-                Bắt đầu chấp hành án
-              </button>
+              <button type="button" className="primary" onClick={() => {
+                gameSession.getState().play()
+                gameSession.getState().advanceMonth()
+              }}>Bắt đầu tháng 1</button>
             </div>
           </section>
 
@@ -265,12 +267,32 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
                 })()}
                 {p.cast && p.status === 'IN_PRISON' && (
                   <>
-                    <div><dt>Cầm đầu khu</dt><dd>{p.cast.cellBoss}</dd></div>
-                    <div><dt>Cùng buồng</dt><dd>{p.cast.cellmate}</dd></div>
-                    <div><dt>Quản giáo</dt><dd>{p.cast.guard}</dd></div>
+                    {(['cellBoss', 'cellmate', 'guard'] as const).map(role => {
+                      const label = role === 'cellBoss' ? 'Cầm đầu khu' : role === 'cellmate' ? 'Cùng buồng' : 'Quản giáo'
+                      const rel = relationshipStatus(p.relationships?.[role] ?? 0)
+                      return (
+                        <div key={role} className="cast-rel-row">
+                          <dt>{label}</dt>
+                          <dd>
+                            <span>{p.cast![role]}</span>
+                            <em className={`rel-pill rel-${rel.tone}`}>{rel.label}</em>
+                          </dd>
+                        </div>
+                      )
+                    })}
                   </>
                 )}
               </dl>
+              {p.status === 'IN_PRISON' && pressureWarnings(p.pressures).length > 0 && (
+                <div className="pressure-alerts" role="status" aria-live="polite">
+                  {pressureWarnings(p.pressures).map(w => (
+                    <span key={w.key} className={`pressure-pill pressure-${w.tone}`}>
+                      {w.tone === 'danger' ? '⚠ ' : '• '}{w.label}
+                    </span>
+                  ))}
+                  <small className="pressure-hint">Dùng Canteen hoặc đổi Chế độ sinh hoạt để hạ áp lực.</small>
+                </div>
+              )}
             </section>
 
             <section className="card status-card" aria-labelledby="status-heading">
@@ -382,10 +404,12 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
                       )
                     }
                     return (
-                      <li key={item.uid}>
+                      <li key={item.uid} className={item.kind === 'quarter' ? 'journal-quarter' : undefined}>
                         <small>Tháng {item.month}</small>
                         <div>
                           <strong>{item.title}</strong>
+                          {item.cause && <em className="journal-cause">{item.cause}</em>}
+                          {item.choice && <em className="journal-choice">Bạn chọn: {item.choice}</em>}
                           <span>{item.text}</span>
                         </div>
                       </li>

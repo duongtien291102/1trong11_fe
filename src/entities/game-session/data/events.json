@@ -1838,6 +1838,10 @@
           },
           "flags": {
             "isSnitch": true
+          },
+          "relationships": {
+            "guard": 3,
+            "cellBoss": -2
           }
         },
         "log": "Tiền chảy ngầm vào sổ lưu ký, nhưng mỗi đêm tiếng bước chân ngoài hành lang đều làm tim bạn thắt lại.",
@@ -1852,6 +1856,10 @@
             "respect": 12,
             "rehab": -6,
             "sanity": -3
+          },
+          "relationships": {
+            "guard": -2,
+            "cellBoss": 2
           }
         },
         "log": "{{guard}} lạnh mặt thu lại bao thuốc. Hồ sơ cải tạo quý này của bạn bị soi từng lỗi nhỏ, nhưng bạn giữ được cái đầu trên cổ.",
@@ -1894,6 +1902,9 @@
             "health": -35,
             "sanity": -20,
             "respect": -30
+          },
+          "relationships": {
+            "cellBoss": -3
           }
         },
         "log": "Bạn thoát chết trong gang tấc nhưng thân thể mang đầy thương tích trầm trọng.",
@@ -1911,6 +1922,10 @@
             "funds": -200,
             "respect": -40,
             "sanity": 5
+          },
+          "relationships": {
+            "cellBoss": -2,
+            "guard": 1
           }
         },
         "log": "Bạn được chuyển sang phân khu an toàn nhưng hoàn toàn cô độc và kiệt quệ tài chính.",
@@ -11931,6 +11946,9 @@
             "funds": -45,
             "respect": 8,
             "rehab": -3
+          },
+          "relationships": {
+            "cellBoss": 2
           }
         },
         "log": "Đàn anh gật đầu hài lòng, chỗ đứng của bạn thêm vững chắc.",
@@ -11944,6 +11962,9 @@
           "stats": {
             "respect": -7,
             "sanity": -3
+          },
+          "relationships": {
+            "cellBoss": -2
           }
         },
         "log": "Ánh mắt nghi ngờ từ nhóm khiến bạn phải dè chừng.",
@@ -12042,6 +12063,9 @@
             "rehab": 10,
             "sanity": 6,
             "respect": -4
+          },
+          "relationships": {
+            "cellBoss": -2
           }
         },
         "log": "Bạn giữ vững quyết tâm không quay lại vết xe đổ.",
@@ -12061,6 +12085,9 @@
             "funds": 50,
             "respect": 7,
             "rehab": -8
+          },
+          "relationships": {
+            "cellBoss": 2
           }
         },
         "log": "Chỉ một bước lùi đã kéo bạn trở lại vòng xoáy cũ.",
@@ -13426,6 +13453,9 @@
             "health": -18,
             "sanity": -16,
             "respect": -25
+          },
+          "relationships": {
+            "cellBoss": -2
           }
         },
         "log": "Bạn thoát biên bản hình sự trong gang tấc nhưng bị {{cellBoss}} cùng cả buồng cô lập lạnh sống lưng.",
@@ -13446,6 +13476,10 @@
             "funds": -150,
             "respect": -35,
             "sanity": -8
+          },
+          "relationships": {
+            "guard": 2,
+            "cellBoss": -3
           }
         },
         "log": "Bạn giữ được mạng và hồ sơ, nhưng mang vĩnh viễn vết nhơ 'chim mồi' khắp phân trại.",
@@ -13473,6 +13507,9 @@
           },
           "flags": {
             "isSnitch": false
+          },
+          "relationships": {
+            "cellBoss": -3
           }
         },
         "log": "Đòn phản gián lạnh máu khiến kẻ gài bẫy bị còng đi ngay trước mắt {{cellBoss}}, không ai dám đụng vào bạn nữa.",
@@ -13594,6 +13631,10 @@
             "funds": 140,
             "respect": 16,
             "rehab": -12
+          },
+          "relationships": {
+            "cellBoss": 3,
+            "guard": -1
           }
         },
         "log": "Bạn trở thành bộ não tài chính bất khả xâm phạm trong buồng, đổi lại linh hồn ngày càng lún sâu vào bùn đen.",
@@ -13609,6 +13650,10 @@
             "respect": -8,
             "rehab": 10,
             "sanity": 4
+          },
+          "relationships": {
+            "cellBoss": -2,
+            "guard": 1
           }
         },
         "log": "Đôi tay dân văn phòng rộp máu nơi cống rãnh, nhưng bạn không biến mình thành con tốt thí mạng cho {{cellBoss}}.",
@@ -13705,6 +13750,9 @@
           "stats": {
             "rehab": 10,
             "sanity": 5
+          },
+          "relationships": {
+            "guard": 1
           }
         },
         "log": "Không có sẵn khoản tiền lớn, bạn kiên trì gửi từng đồng phụ cấp ít ỏi kèm lời sám hối chân thành.",
@@ -13720,6 +13768,9 @@
             "funds": -120,
             "rehab": 18,
             "sanity": 10
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Tài khoản vơi cạn, nhưng gánh chì đè nghẹt lồng ngực suốt những đêm mất ngủ cuối cùng cũng vơi đi một nửa.",
@@ -13734,6 +13785,9 @@
             "sanity": -18,
             "rehab": -8,
             "respect": 4
+          },
+          "relationships": {
+            "guard": -1
           }
         },
         "log": "Tro tàn trôi xuống cống nhưng đôi mắt trên tấm ảnh cứ hiện lên mỗi khi đèn buồng giam vụt tắt.",
@@ -13859,6 +13913,9 @@
             "health": -14,
             "rehab": 12,
             "sanity": 4
+          },
+          "relationships": {
+            "cellBoss": -2
           }
         },
         "log": "Một cú đấm lén vào mạng sườn làm bạn gục xuống nền gạch ướt, nhưng sợi xích của ông trùm cũ chính thức đứt đoạn.",
@@ -13874,6 +13931,9 @@
             "sanity": -12,
             "funds": 130,
             "respect": 10
+          },
+          "relationships": {
+            "cellBoss": 2
           }
         },
         "log": "Suốt 12 tiếng mồ hôi lạnh vã như tắm vì sợ bục vỏ bọc cao su trong ruột, bạn sống sót lấy được khoản tiền bịt miệng.",
@@ -13892,6 +13952,10 @@
             "respect": 18,
             "sanity": 6,
             "health": -6
+          },
+          "relationships": {
+            "guard": 2,
+            "cellBoss": -3
           }
         },
         "log": "Ánh mắt tàn nhẫn của bạn làm gã đàn em khiếp đảm nuốt ngược món hàng, nhắn rõ ra ngoài rằng bạn không còn là con rối của ai.",
@@ -13935,6 +13999,11 @@
             "rehab": 14,
             "sanity": 8,
             "health": -6
+          },
+          "relationships": {
+            "cellmate": 3,
+            "cellBoss": -3,
+            "guard": 2
           }
         },
         "log": "{{cellmate}} được tiêm thuốc giải độc sống lại ở phút cuối. Bạn chịu ánh mắt căm hận của nhóm buôn hàng nhưng cứu được một mạng người.",
@@ -13954,6 +14023,10 @@
             "sanity": -14,
             "respect": 14,
             "rehab": -6
+          },
+          "relationships": {
+            "cellBoss": 2,
+            "cellmate": -1
           }
         },
         "log": "Hai bàn tay bạn run rẩy đầy dịch nôn mửa suốt bốn tiếng đồng hồ giữ nhịp thở cho {{cellmate}} qua cơn thập tử nhất sinh.",
@@ -13994,6 +14067,9 @@
             "funds": 150,
             "sanity": -6,
             "rehab": -8
+          },
+          "relationships": {
+            "cellmate": 3
           }
         },
         "log": "Một nửa bị ăn chặn, nhưng khoản tiền tuồn ngược vào sổ lưu ký đủ giúp bạn sống dư dả suốt mấy năm tù.",
@@ -14007,6 +14083,9 @@
           "stats": {
             "sanity": 8,
             "rehab": 10
+          },
+          "relationships": {
+            "cellmate": -1
           }
         },
         "log": "Khi móng cọc bê tông đóng xuống khu đất cũ, bạn biết không còn ai có thể dùng tang vật đó kéo bạn vào tù lần nữa.",
@@ -14193,6 +14272,10 @@
           "flags": {
             "strikes": 2,
             "solitaryMonths": 2
+          },
+          "relationships": {
+            "cellBoss": 2,
+            "guard": -2
           }
         },
         "log": "Nợ máu được xóa nhưng bạn bị còng tay lôi thẳng xuống hầm biệt giam tăm tối thay cho kẻ khác.",
@@ -14207,6 +14290,9 @@
             "health": -28,
             "sanity": -12,
             "respect": 6
+          },
+          "relationships": {
+            "cellBoss": -3
           }
         },
         "log": "Máu nóng chảy tràn xuống nền gạch xi măng lạnh buốt. Bạn giữ được hồ sơ án không bị cộng thêm năm nhưng mang vết sẹo vĩnh viễn.",
@@ -14255,6 +14341,9 @@
           },
           "flags": {
             "strikes": 1
+          },
+          "relationships": {
+            "cellBoss": -1
           }
         },
         "log": "Máu và mảnh kính vỡ tung tóe trên sàn ướt. Đội cơ động ập vào phạt kỷ luật bạn, nhưng từ đêm đó không kẻ săn mồi nào dám coi bạn là miếng mồi mềm nữa.",
@@ -14274,6 +14363,9 @@
             "sanity": -14,
             "respect": -10,
             "rehab": 4
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Bạn thoát khỏi móng vuốt thú tính trong gang tấc nhưng phải sống khép kín trong dãy giam dành cho nhóm yếu thế suốt nhiều tháng.",
@@ -14292,6 +14384,9 @@
             "health": -5,
             "respect": 15,
             "sanity": 4
+          },
+          "relationships": {
+            "cellBoss": -2
           }
         },
         "log": "Tiếng gào rú bỏng rát vang dội nhà tắm mà không ai chứng minh được bạn dùng hung khí — đòn phòng vệ tàn độc chuẩn xác đến từng giây.",
@@ -14412,6 +14507,9 @@
             "health": -4,
             "sanity": 4,
             "rehab": 6
+          },
+          "relationships": {
+            "guard": -1
           }
         },
         "log": "{{guard}} lườm bạn sắc lẻm rồi bỏ đi tìm con mồi khác. Bạn mất mối béo bở nhưng giữ được mạng lành.",
@@ -14427,6 +14525,10 @@
             "respect": 12,
             "rehab": -14,
             "sanity": -5
+          },
+          "relationships": {
+            "guard": 3,
+            "cellBoss": 1
           }
         },
         "log": "Tiền đen chảy đều như vắt chanh, nhưng bạn hiểu rõ ngày thanh tra bộ ập xuống thì {{guard}} sẽ thí mạng bạn đầu tiên.",
@@ -14520,6 +14622,9 @@
           "stats": {
             "sanity": -10,
             "rehab": 10
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Cáng vải trắng khiêng {{cellmate}} ra khỏi phòng trong ánh đèn pin lập lòe. Bạn run rẩy nhìn chiếc giường trống mới tối qua còn nói chuyện.",
@@ -14534,6 +14639,9 @@
             "funds": -20,
             "respect": 16,
             "sanity": 8
+          },
+          "relationships": {
+            "cellmate": 2
           }
         },
         "log": "Cả buồng nể phục nghĩa khí của bạn với người đã khuất giữa chốn ngục tù bạc bẽo.",
@@ -14557,6 +14665,9 @@
             "funds": 160,
             "sanity": -12,
             "rehab": -4
+          },
+          "relationships": {
+            "cellmate": -2
           }
         },
         "log": "Người chết không cần tiền lưu ký. Máu bạn lạnh tới mức không một cơ mặt nào rung lên khi {{guard}} lục soát chiếc chiếu trống không.",
@@ -14595,6 +14706,9 @@
           "stats": {
             "sanity": -18,
             "rehab": 10
+          },
+          "relationships": {
+            "guard": 1
           }
         },
         "log": "Nỗi đau tột cùng hóa thành lời thề sống sót bước ra khỏi cánh cổng này để thắp nén nhang muộn.",
@@ -14609,6 +14723,9 @@
             "sanity": -25,
             "health": -10,
             "rehab": -6
+          },
+          "relationships": {
+            "guard": -1
           }
         },
         "log": "Dùi cui cao su giáng xuống bả vai kéo bạn gục trên nền đất. Không có nỗi tù đày nào tàn nhẫn bằng phút giây bất hiếu bất lực ấy.",
@@ -14664,6 +14781,9 @@
             "health": -12,
             "respect": 12,
             "sanity": -16
+          },
+          "relationships": {
+            "cellBoss": 2
           }
         },
         "log": "Cơn khát biến con người thành dã thú. Bạn giành được vài ngụm nước tanh nồng mùi rỉ sắt trên nắm đấm sưng tấy.",
@@ -14704,6 +14824,9 @@
           "stats": {
             "sanity": 8,
             "rehab": 8
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Bạn thừa nhận nỗi cô độc tột cùng ẩn sau vẻ văn minh tĩnh lặng, tìm lại điểm tựa trước khi tâm trí sụp đổ.",
@@ -14717,6 +14840,9 @@
           "stats": {
             "sanity": -16,
             "health": -4
+          },
+          "relationships": {
+            "guard": -1
           }
         },
         "log": "Không tiếng dùi cui, không tiếng la hét — chỉ có tiếng kim đồng hồ gõ từng nhát lạnh buốt vào thái dương bạn.",
@@ -14788,6 +14914,1383 @@
         "log": "Gã chủ xưởng tái mét mặt phải đền bù đủ lương cộng tiền phạt để đổi lấy sự im lặng — lần đầu tiên bạn dùng luật pháp bảo vệ chính mình.",
         "archetypeDelta": {
           "CALCULATING": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_ILLNESS_CRISIS",
+    "phase": "ANY",
+    "priority": "HIGH",
+    "weight": 0,
+    "oneTime": false,
+    "cooldownMonths": 6,
+    "tags": [
+      "HEALTH",
+      "ARC_PRESSURE"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minIllness": 80
+        }
+      ]
+    },
+    "title": "Cơn sốt rét nửa đêm trong buồng giam",
+    "description": "Những tháng dầm lạnh, ho dai dẳng và kiệt sức cuối cùng cũng đánh gục bạn. Nửa đêm người bạn nóng ran 40 độ, lồng ngực đau thắt từng cơn trước ánh nhìn lo lắng của {{cellmate}}.",
+    "choices": [
+      {
+        "text": "Đập cửa xin đi trạm xá trại, chấp nhận tốn tiền thuốc và mất ngày công",
+        "effects": {
+          "stats": {
+            "funds": -15,
+            "health": 18,
+            "sanity": 4
+          },
+          "relationships": {
+            "guard": 1
+          },
+          "pressures": {
+            "illness": -45
+          }
+        },
+        "log": "Bạn được truyền dịch và hạ sốt kịp thời ở trạm xá. Cơn nguy kịch tạm lùi nhưng thể lực vẫn cần thời gian phục hồi.",
+        "archetypeDelta": {
+          "DISCIPLINED": 1
+        }
+      },
+      {
+        "text": "Cắn răng giấu bệnh, sáng mai vẫn ra điểm danh kẻo mất tiền lao động",
+        "effects": {
+          "stats": {
+            "health": -10,
+            "funds": 12,
+            "rehab": 2
+          },
+          "pressures": {
+            "illness": -10
+          }
+        },
+        "delayed": [
+          {
+            "delayMonths": 3,
+            "effects": {
+              "stats": {
+                "health": -8,
+                "sanity": -4
+              }
+            },
+            "causeText": "Di chứng cơn sốt cũ không chịu điều trị khiến phổi bạn trở nặng khi đổi mùa."
+          }
+        ],
+        "log": "Bạn lết qua buổi điểm danh với đôi chân run rẩy. Giữ được vài đồng công nhưng lồng ngực vẫn âm ỉ đau.",
+        "archetypeDelta": {
+          "DEFIANT": 1
+        }
+      },
+      {
+        "text": "Nhờ {{cellmate}} thức chườm khăn lạnh và chia phần thuốc dự trữ",
+        "requireRelationship": {
+          "role": "cellmate",
+          "min": 2
+        },
+        "effects": {
+          "stats": {
+            "health": 22,
+            "sanity": 10
+          },
+          "relationships": {
+            "cellmate": 2
+          },
+          "pressures": {
+            "illness": -50
+          }
+        },
+        "log": "{{cellmate}} thức trắng đêm lau mồ hôi và đút từng thìa cháo loãng cho bạn — ân tình trong buồng giam không thể đo bằng tiền.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_CELL_TENSION_CRISIS",
+    "phase": "ANY",
+    "priority": "HIGH",
+    "weight": 0,
+    "oneTime": false,
+    "cooldownMonths": 6,
+    "tags": [
+      "VIOLENCE",
+      "ARC_PRESSURE"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minTension": 80
+        }
+      ]
+    },
+    "title": "Giọt nước tràn ly sau giờ tắt đèn",
+    "description": "Hàng tháng trời mất đồ vặt, cúp nước nóng và những ánh mắt gầm ghè trong buồng đã chạm ngưỡng nổ. Sau tiếng khóa cửa sắt, đám đàn em của {{cellBoss}} vây kín góc chiếu của bạn.",
+    "choices": [
+      {
+        "text": "Bỏ tiền mua thuốc lá và đồ ăn chia cho cả buồng để hạ nhiệt",
+        "effects": {
+          "stats": {
+            "funds": -25,
+            "sanity": 4
+          },
+          "relationships": {
+            "cellBoss": 1,
+            "cellmate": 1
+          },
+          "pressures": {
+            "tension": -40
+          }
+        },
+        "log": "Vài gói thuốc lá và mì tôm xoay chuyển bầu không khí ngột ngạt. Bạn mất tiền nhưng đổi lại vài tháng ngủ yên.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      },
+      {
+        "text": "Giữ chặt gậy lau sàn tự vệ khi cuộc xô xát nổ ra",
+        "effects": {
+          "stats": {
+            "health": -10,
+            "respect": 8,
+            "sanity": -6
+          },
+          "flags": {
+            "strikes": 1
+          },
+          "pressures": {
+            "tension": -30
+          }
+        },
+        "delayed": [
+          {
+            "delayMonths": 3,
+            "effects": {
+              "stats": {
+                "rehab": -5
+              },
+              "relationships": {
+                "guard": -2
+              }
+            },
+            "causeText": "{{guard}} vẫn đưa tên bạn vào danh sách theo dõi đặc biệt sau vụ xô xát trong buồng."
+          }
+        ],
+        "log": "Tiếng còi quản giáo vang lên khi mặt bạn đã rách một đường. Cả buồng bị lập biên bản nhưng không ai còn dám xem thường bạn.",
+        "archetypeDelta": {
+          "DEFIANT": 2
+        }
+      },
+      {
+        "text": "Nói chuyện thẳng thắn bằng thể diện với {{cellBoss}} để dàn xếp êm thấm",
+        "requireRelationship": {
+          "role": "cellBoss",
+          "min": 2
+        },
+        "effects": {
+          "stats": {
+            "respect": 8,
+            "sanity": 6,
+            "rehab": 2
+          },
+          "relationships": {
+            "cellBoss": 1
+          },
+          "pressures": {
+            "tension": -50
+          }
+        },
+        "log": "{{cellBoss}} giơ tay ra hiệu cho đám đàn em lui lại. Uy tín và quan hệ bạn gây dựng vừa cứu cả buồng khỏi một đêm đổ máu.",
+        "archetypeDelta": {
+          "CALCULATING": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_BOSS_01",
+    "phase": "EARLY",
+    "priority": "HIGH",
+    "weight": 85,
+    "oneTime": true,
+    "tags": [
+      "ARC_BOSS"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minServedMonths": 2,
+          "maxServedMonths": 10
+        }
+      ]
+    },
+    "title": "Gói thuốc lá \"tặng không\" của {{cellBoss}}",
+    "description": "Tuần đầu chưa quen nếp buồng, {{cellBoss}} ném lên chiếu bạn hai gói thuốc lá và một chiếc chăn dày hơn hẳn tiêu chuẩn: \"Mới vào còn lạnh, cầm lấy mà dùng. Anh em trong này có qua có lại.\"",
+    "choices": [
+      {
+        "text": "Nhận lấy gói đồ để yên thân vượt qua những đêm đầu khắc nghiệt",
+        "effects": {
+          "stats": {
+            "sanity": 10,
+            "health": 4,
+            "respect": 4
+          },
+          "relationships": {
+            "cellBoss": 2
+          },
+          "pressures": {
+            "tension": -10
+          }
+        },
+        "delayed": [
+          {
+            "delayMonths": 4,
+            "triggerEventId": "EVT_ARC_BOSS_02_DEBT",
+            "causeText": "Bạn đã nhận gói đồ \"tặng không\" của {{cellBoss}} hồi mới nhập trại"
+          }
+        ],
+        "log": "Đêm đó bạn ngủ ấm hơn, nhưng ánh mắt cười nhạt của {{cellBoss}} khiến bạn hiểu món quà này không hề miễn phí.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      },
+      {
+        "text": "Đẩy trả lại thẳng thừng: \"Tôi tự lo được, không muốn mắc nợ ai\"",
+        "effects": {
+          "stats": {
+            "sanity": -4,
+            "rehab": 5,
+            "respect": 2
+          },
+          "relationships": {
+            "cellBoss": -3
+          },
+          "pressures": {
+            "tension": 14
+          }
+        },
+        "delayed": [
+          {
+            "delayMonths": 4,
+            "triggerEventId": "EVT_ARC_BOSS_02_HOSTILE",
+            "causeText": "Bạn đã từ chối thẳng mặt {{cellBoss}} trước cả buồng giam"
+          }
+        ],
+        "log": "Nụ cười trên mặt {{cellBoss}} tắt ngấm. Cả buồng im phăng phắc — bạn vừa vẽ một lằn ranh nguy hiểm.",
+        "archetypeDelta": {
+          "DEFIANT": 2
+        }
+      },
+      {
+        "text": "Trả tiền lưu ký sòng phẳng để mua lại chiếc chăn, không nhận quà biếu",
+        "effects": {
+          "stats": {
+            "funds": -20,
+            "health": 4,
+            "respect": 5,
+            "rehab": 3
+          },
+          "relationships": {
+            "cellBoss": 1
+          }
+        },
+        "delayed": [
+          {
+            "delayMonths": 5,
+            "triggerEventId": "EVT_ARC_BOSS_02_DEBT",
+            "causeText": "{{cellBoss}} đánh giá bạn biết điều và sòng phẳng từ lần giao dịch đầu"
+          }
+        ],
+        "log": "{{cellBoss}} gật đầu nheo mắt nhận tiền: \"Thằng này biết luật.\" Bạn giữ được thế chủ động nhưng vẫn lọt vào tầm mắt hắn.",
+        "archetypeDelta": {
+          "CALCULATING": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_BOSS_02_DEBT",
+    "phase": "ANY",
+    "priority": "HIGH",
+    "weight": 0,
+    "oneTime": true,
+    "tags": [
+      "ARC_BOSS"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minServedMonths": 4
+        }
+      ]
+    },
+    "title": "Món nợ ân tình lúc nửa đêm",
+    "description": "{{cellBoss}} ngồi sát xuống mép chiếu, đẩy vào tay bạn một gói bọc nilon đen nặng trịch trước đợt khám buồng sáng mai của {{guard}}: \"Tới lượt mày trả lễ. Giấu hộ tao qua trưa mai, hồ sơ mày đang sạch, tụi nó không lục kỹ chỗ mày đâu.\"",
+    "choices": [
+      {
+        "text": "Nhận giấu gói hàng dưới ván giường cho {{cellBoss}}",
+        "effects": {
+          "stats": {
+            "respect": 10,
+            "rehab": -6,
+            "sanity": -4
+          },
+          "relationships": {
+            "cellBoss": 3,
+            "guard": -2
+          },
+          "pressures": {
+            "tension": 12
+          }
+        },
+        "tags": {
+          "add": [
+            "GANG_MEMBER"
+          ],
+          "intensity": 1
+        },
+        "delayed": [
+          {
+            "delayMonths": 5,
+            "triggerEventId": "EVT_ARC_BOSS_03_FALLOUT",
+            "causeText": "Bạn đã giấu gói hàng cấm giúp {{cellBoss}} qua đợt khám buồng"
+          }
+        ],
+        "log": "Tim bạn đập thình thịch suốt buổi điểm danh. Gói hàng trót lọt — từ giờ bạn đã chính thức bị cột vào đường dây của {{cellBoss}}.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 2
+        }
+      },
+      {
+        "text": "Lén nhét mẩu giấy báo chỗ giấu hàng vào tay {{guard}} trước giờ điểm danh",
+        "effects": {
+          "stats": {
+            "rehab": 10,
+            "respect": -12,
+            "sanity": -6
+          },
+          "flags": {
+            "isSnitch": true
+          },
+          "relationships": {
+            "cellBoss": -6,
+            "guard": 4
+          },
+          "pressures": {
+            "tension": 20
+          }
+        },
+        "tags": {
+          "add": [
+            "SNITCH_KNOWN"
+          ],
+          "remove": [
+            "GANG_MEMBER"
+          ],
+          "intensity": 2
+        },
+        "delayed": [
+          {
+            "delayMonths": 4,
+            "triggerEventId": "EVT_ARC_BOSS_03_FALLOUT",
+            "causeText": "Bạn đã báo kín gói hàng cấm của {{cellBoss}} cho {{guard}}"
+          }
+        ],
+        "log": "Đội cơ động ập vào thu giữ tang vật. {{guard}} kín đáo gật đầu ghi nhận công của bạn, nhưng ánh mắt căm thù của đám đàn em {{cellBoss}} như muốn xé xác bạn.",
+        "archetypeDelta": {
+          "CALCULATING": 2
+        }
+      },
+      {
+        "text": "Móc tiền lưu ký đặt vào tay hắn để chuộc đứt món nợ cũ, nhất quyết không dính hàng cấm",
+        "effects": {
+          "stats": {
+            "funds": -45,
+            "sanity": 6,
+            "rehab": 4
+          },
+          "relationships": {
+            "cellBoss": -1
+          },
+          "pressures": {
+            "tension": -10
+          }
+        },
+        "log": "{{cellBoss}} chửi thề một tiếng rồi giật xấp phiếu lưu ký. Bạn mất khoản tiền lớn nhưng giữ được hai bàn tay sạch.",
+        "archetypeDelta": {
+          "DISCIPLINED": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_BOSS_02_HOSTILE",
+    "phase": "ANY",
+    "priority": "HIGH",
+    "weight": 0,
+    "oneTime": true,
+    "tags": [
+      "VIOLENCE",
+      "ARC_BOSS"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minServedMonths": 4
+        }
+      ]
+    },
+    "title": "Cái giá của việc không cúi đầu trước {{cellBoss}}",
+    "description": "Đi lao động về, bạn thấy chăn màn và ảnh gia đình bị ném ướt sũng trong nhà vệ sinh. Hai tên đàn em của {{cellBoss}} đứng chắn cửa buồng cười khẩy: \"Trưởng buồng bảo mày thích tự lo thì tối nay ngủ đất.\"",
+    "choices": [
+      {
+        "text": "Lao vào đánh trả một trận sống mái để lập giới hạn",
+        "effects": {
+          "stats": {
+            "health": -12,
+            "respect": 12,
+            "sanity": 4
+          },
+          "flags": {
+            "strikes": 1
+          },
+          "relationships": {
+            "cellBoss": -2
+          },
+          "pressures": {
+            "tension": 10
+          }
+        },
+        "tags": {
+          "add": [
+            "VIOLENT_REPUTATION"
+          ],
+          "intensity": 1
+        },
+        "delayed": [
+          {
+            "delayMonths": 5,
+            "triggerEventId": "EVT_ARC_BOSS_03_FALLOUT",
+            "causeText": "Bạn đã đánh trả đàn em của {{cellBoss}} để lập giới hạn"
+          }
+        ],
+        "log": "Máu mũi chảy ròng nhưng bạn đánh gục được một tên trước khi quản giáo kéo ra. Hồ sơ dính vi phạm, đổi lại cả buồng hiểu bạn không phải kẻ dễ bắt nạt.",
+        "archetypeDelta": {
+          "DEFIANT": 2
+        }
+      },
+      {
+        "text": "Cắn răng nhặt lại tấm ảnh, nuốt nhục giữ sạch hồ sơ xét giảm án",
+        "effects": {
+          "stats": {
+            "sanity": -10,
+            "rehab": 8,
+            "respect": -4
+          },
+          "pressures": {
+            "tension": -12
+          }
+        },
+        "log": "Bàn tay bạn run bần bật khi lau khô tấm ảnh gia đình. Nhục nhã nhưng bạn không cho ai cớ để phá hỏng kỳ giảm án.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      },
+      {
+        "text": "Nhờ {{cellmate}} làm nhân chứng trực tiếp báo lên {{guard}}",
+        "requireRelationship": {
+          "role": "cellmate",
+          "min": 2
+        },
+        "effects": {
+          "stats": {
+            "sanity": 8,
+            "rehab": 6
+          },
+          "relationships": {
+            "guard": 2,
+            "cellBoss": -3,
+            "cellmate": 1
+          },
+          "pressures": {
+            "tension": -15
+          }
+        },
+        "log": "{{cellmate}} dám đứng ra làm chứng cùng bạn. {{guard}} điều chuyển tên cầm đầu vụ phá phách sang buồng khác ngay chiều hôm đó.",
+        "archetypeDelta": {
+          "DISCIPLINED": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_BOSS_03_FALLOUT",
+    "phase": "ANY",
+    "priority": "HIGH",
+    "weight": 0,
+    "oneTime": true,
+    "tags": [
+      "VIOLENCE",
+      "ARC_BOSS"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minServedMonths": 7
+        }
+      ]
+    },
+    "title": "Đêm thanh trừng dãy buồng giam",
+    "description": "Mâu thuẫn chia địa bàn nổ tung ngay sau bữa tối. Đèn hành lang bị đập vỡ, tiếng la hét và tiếng sắt va nhau vang khắp dãy buồng trong lúc đội cơ động chưa kịp phá chốt.",
+    "choices": [
+      {
+        "text": "Tự co người vào góc chết gầm giường chịu đòn chờ còi báo động",
+        "effects": {
+          "stats": {
+            "health": -14,
+            "sanity": -10
+          },
+          "pressures": {
+            "illness": 15,
+            "tension": -20
+          }
+        },
+        "log": "Bạn lãnh vài cú đá lạc trong bóng tối trước khi lực lượng cơ động tràn vào trấn áp. May mắn giữ được mạng sống nhưng vết bầm ê ẩm nhiều tuần.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      },
+      {
+        "text": "Đứng sau lưng {{cellBoss}} — hắn giữ lời bảo vệ người đã giúp mình",
+        "requireRelationship": {
+          "role": "cellBoss",
+          "min": 3
+        },
+        "effects": {
+          "stats": {
+            "health": 4,
+            "sanity": 10,
+            "respect": 12,
+            "funds": 35
+          },
+          "relationships": {
+            "cellBoss": 2
+          },
+          "pressures": {
+            "tension": -25
+          }
+        },
+        "tags": {
+          "add": [
+            "TRUSTED_INMATE"
+          ],
+          "intensity": 2
+        },
+        "log": "{{cellBoss}} kéo bạn vào góc kín an toàn và chia phần đồ dự trữ sau đêm hỗn loạn. Món nợ cũ đã hóa thành tấm khiên bảo vệ.",
+        "archetypeDelta": {
+          "CALCULATING": 2
+        }
+      },
+      {
+        "text": "Theo hiệu lệnh mật của {{guard}} rút nhanh sang dãy an toàn trước khi chốt bị khóa",
+        "requireRelationship": {
+          "role": "guard",
+          "min": 3
+        },
+        "effects": {
+          "stats": {
+            "health": 6,
+            "sanity": 10,
+            "rehab": 10
+          },
+          "relationships": {
+            "guard": 2
+          },
+          "pressures": {
+            "tension": -35
+          }
+        },
+        "tags": {
+          "add": [
+            "GOOD_CONDUCT"
+          ],
+          "intensity": 2
+        },
+        "log": "{{guard}} kịp mở cửa phụ kéo bạn ra khỏi vòng xoáy bạo lực. Sự tin cậy từ quản giáo giúp bạn bình an vô sự.",
+        "archetypeDelta": {
+          "DISCIPLINED": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_MATE_01",
+    "phase": "EARLY",
+    "priority": "HIGH",
+    "weight": 82,
+    "oneTime": true,
+    "tags": [
+      "ARC_MATE"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minServedMonths": 3,
+          "maxServedMonths": 14
+        }
+      ]
+    },
+    "title": "Tiếng nức nở của {{cellmate}} lúc 2 giờ sáng",
+    "description": "Cả buồng đã ngủ say. Bạn nghe tiếng sột soạt bên chiếu cạnh — {{cellmate}} vừa nhận tin mẹ mất ở quê mà không được về chịu tang, tay run rẩy cầm mảnh nhựa mài sắc áp sát cổ tay.",
+    "choices": [
+      {
+        "text": "Giật mảnh nhựa, thức trắng đêm ngồi giữ và chia phần nước nóng cho {{cellmate}}",
+        "effects": {
+          "stats": {
+            "health": -4,
+            "sanity": 4,
+            "rehab": 6
+          },
+          "relationships": {
+            "cellmate": 4
+          },
+          "pressures": {
+            "illness": 6,
+            "tension": -10
+          }
+        },
+        "tags": {
+          "add": [
+            "TRUSTED_INMATE"
+          ],
+          "intensity": 1
+        },
+        "delayed": [
+          {
+            "delayMonths": 5,
+            "triggerEventId": "EVT_ARC_MATE_02_SAVED",
+            "causeText": "Bạn đã thức trắng đêm cứu {{cellmate}} khỏi ý định tự sát"
+          }
+        ],
+        "log": "Hai người ngồi tựa lưng vào tường bê tông lạnh ngắt tới tận sáng. {{cellmate}} khẽ nói: \"Đời này tao nợ mày một mạng.\"",
+        "archetypeDelta": {
+          "DISCIPLINED": 1,
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      },
+      {
+        "text": "Đập cửa gọi {{guard}} tới còng tay đưa {{cellmate}} đi phòng cách ly theo dõi",
+        "effects": {
+          "stats": {
+            "rehab": 5,
+            "sanity": -2
+          },
+          "relationships": {
+            "guard": 2,
+            "cellmate": -4
+          }
+        },
+        "delayed": [
+          {
+            "delayMonths": 5,
+            "triggerEventId": "EVT_ARC_MATE_02_BROKEN",
+            "causeText": "Bạn đã gọi {{guard}} còng tay đưa {{cellmate}} vào phòng cách ly"
+          }
+        ],
+        "log": "{{cellmate}} giữ được mạng nhưng bị còng suốt tuần trong phòng cách ly lạnh lẽo. Ánh mắt hắn nhìn bạn hôm bị kéo đi đầy oán hận.",
+        "archetypeDelta": {
+          "CALCULATING": 1
+        }
+      },
+      {
+        "text": "Quay mặt vào tường kéo chăn trùm đầu — trong tù chuyện ai nấy lo",
+        "effects": {
+          "stats": {
+            "sanity": -10
+          },
+          "relationships": {
+            "cellmate": -5
+          },
+          "pressures": {
+            "tension": 16
+          }
+        },
+        "delayed": [
+          {
+            "delayMonths": 4,
+            "triggerEventId": "EVT_ARC_MATE_02_BROKEN",
+            "causeText": "Bạn đã quay mặt làm ngơ trong đêm tuyệt vọng nhất của {{cellmate}}"
+          }
+        ],
+        "log": "Sáng hôm sau máu thấm ướt một góc chiếu trước khi trạm xá kịp cứu. {{cellmate}} sống sót nhưng từ đó buồng giam đặc quánh sự lạnh lẽo.",
+        "archetypeDelta": {
+          "DEFIANT": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_MATE_02_SAVED",
+    "phase": "ANY",
+    "priority": "HIGH",
+    "weight": 0,
+    "oneTime": true,
+    "tags": [
+      "ARC_MATE"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minServedMonths": 6
+        }
+      ]
+    },
+    "title": "Món quà trả ơn của {{cellmate}}",
+    "description": "{{cellmate}} sắp được xét chuyển khu và mãn hạn sớm. Trước buổi chia tay, hắn dúi cho bạn tờ giấy ghi địa chỉ xưởng cơ khí của ông chú ngoài đời và suất xin vào tổ hậu cần bếp ăn nhẹ việc.",
+    "choices": [
+      {
+        "text": "Nhận suất vào tổ bếp ăn để giữ sức khỏe và có thêm thu nhập trong trại",
+        "effects": {
+          "stats": {
+            "health": 12,
+            "sanity": 8,
+            "funds": 30
+          },
+          "relationships": {
+            "cellmate": 2
+          },
+          "pressures": {
+            "illness": -30,
+            "tension": -10
+          }
+        },
+        "log": "Công việc bếp ăn giúp bạn thoát khỏi nắng gió ngoài bãi đá và ăn uống đủ chất hơn hẳn.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 2
+        }
+      },
+      {
+        "text": "Ghi kỹ địa chỉ xưởng ngoài đời, hẹn ngày ra trại cùng làm lại cuộc đời",
+        "effects": {
+          "stats": {
+            "sanity": 12,
+            "rehab": 8
+          },
+          "relationships": {
+            "cellmate": 3
+          },
+          "pressures": {
+            "tension": -15
+          }
+        },
+        "log": "Lần đầu tiên sau nhiều tháng sau song sắt, bạn nhìn thấy một cánh cửa có thật chờ sẵn ngoài cổng trại.",
+        "archetypeDelta": {
+          "DISCIPLINED": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_MATE_02_BROKEN",
+    "phase": "ANY",
+    "priority": "HIGH",
+    "weight": 0,
+    "oneTime": true,
+    "tags": [
+      "ARC_MATE"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minServedMonths": 6
+        }
+      ]
+    },
+    "title": "Lưỡi dao găm sau lưng từ chiếu bên cạnh",
+    "description": "{{cellmate}} trở lại buồng với ánh mắt vô hồn. Ngay trước giờ {{guard}} dẫn đội kiểm tra đột xuất, bạn tình cờ phát hiện một lưỡi dao tự chế bị ai đó nhét sâu trong gối của mình.",
+    "choices": [
+      {
+        "text": "Bình tĩnh ném trả ngay trước mặt cả buồng để ép {{cellmate}} lộ mặt",
+        "effects": {
+          "stats": {
+            "respect": 6,
+            "sanity": -6
+          },
+          "relationships": {
+            "cellmate": -2
+          },
+          "pressures": {
+            "tension": 15
+          }
+        },
+        "log": "Bạn tránh được án kỷ luật biệt giam trong gang tấc, nhưng từ nay không còn đêm nào dám ngủ say bên cạnh {{cellmate}}.",
+        "archetypeDelta": {
+          "DEFIANT": 1
+        }
+      },
+      {
+        "text": "Không kịp trở tay — {{guard}} lôi ra tang vật ngay lúc lục soát",
+        "effects": {
+          "stats": {
+            "rehab": -8,
+            "sanity": -10
+          },
+          "flags": {
+            "strikes": 1
+          },
+          "relationships": {
+            "guard": -2
+          },
+          "pressures": {
+            "tension": 12
+          }
+        },
+        "log": "Mọi lời giải thích đều vô nghĩa trước tang vật. Bạn lĩnh trọn biên bản vi phạm vì mối thù cũ từ chiếu bên cạnh.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_GUARD_01",
+    "phase": "ANY",
+    "priority": "HIGH",
+    "weight": 78,
+    "oneTime": true,
+    "tags": [
+      "ARC_GUARD"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minServedMonths": 5
+        }
+      ]
+    },
+    "title": "Sổ kiểm kê thiếu hụt ở xưởng nghề của {{guard}}",
+    "description": "{{guard}} gọi riêng bạn vào kho xưởng mộc: sổ vật tư tháng này hụt mất một lô gỗ tốt. Hắn biết có nhóm phạm nhân móc nối tuồn hàng ra ngoài nhưng cần một người trực tiếp đứng sổ kiểm kê.",
+    "choices": [
+      {
+        "text": "Nhận làm tổ trưởng kiểm kê sạch sổ và đăng ký học nghề nghiêm túc",
+        "effects": {
+          "stats": {
+            "health": -4,
+            "rehab": 10,
+            "sanity": 4
+          },
+          "relationships": {
+            "guard": 3,
+            "cellBoss": -1
+          }
+        },
+        "tags": {
+          "add": [
+            "REFORM_EDUCATED"
+          ],
+          "intensity": 1
+        },
+        "delayed": [
+          {
+            "delayMonths": 6,
+            "triggerEventId": "EVT_ARC_GUARD_02_AUDIT",
+            "causeText": "Bạn đã nhận kiểm kê minh bạch và theo học nghề tại xưởng của {{guard}}"
+          }
+        ],
+        "log": "Bạn cắm cúi làm việc giữa bụi gỗ, ghi chép minh bạch từng tấm ván. {{guard}} bắt đầu nhìn bạn bằng ánh mắt khác.",
+        "archetypeDelta": {
+          "DISCIPLINED": 2
+        }
+      },
+      {
+        "text": "Lờ đi khoản hụt sổ để ăn chia tiền hoa hồng ngầm từ vật tư thừa",
+        "effects": {
+          "stats": {
+            "funds": 55,
+            "rehab": -8,
+            "respect": 6
+          },
+          "relationships": {
+            "guard": -2,
+            "cellBoss": 2
+          },
+          "pressures": {
+            "tension": 10
+          }
+        },
+        "delayed": [
+          {
+            "delayMonths": 5,
+            "triggerEventId": "EVT_ARC_GUARD_02_AUDIT",
+            "causeText": "Bạn đã nhắm mắt ăn chia tiền vật tư thiếu hụt ở xưởng lao động"
+          }
+        ],
+        "log": "Xấp tiền lưu ký dày lên nhanh chóng, nhưng con số lệch trên sổ kho như một quả bom nằm chờ ngày thanh tra.",
+        "archetypeDelta": {
+          "CALCULATING": 2
+        }
+      },
+      {
+        "text": "Từ chối giữ sổ kho, chỉ xin làm thợ phụ tay chân cho lành",
+        "effects": {
+          "stats": {
+            "sanity": 4,
+            "rehab": 3
+          },
+          "pressures": {
+            "tension": -10
+          }
+        },
+        "log": "Bạn tránh xa rắc rối giấy tờ lẫn phe phái trong xưởng, giữ nhịp sống yên ả.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_GUARD_02_AUDIT",
+    "phase": "ANY",
+    "priority": "HIGH",
+    "weight": 0,
+    "oneTime": true,
+    "tags": [
+      "ARC_GUARD"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minServedMonths": 9
+        }
+      ]
+    },
+    "title": "Đoàn thanh tra đột xuất kiểm tra xưởng nghề",
+    "description": "Đoàn kiểm tra liên ngành xuống đối chiếu toàn bộ sổ sách và tay nghề phạm nhân tại xưởng lao động. Hồ sơ của bạn nằm ngay trang đầu trên bàn làm việc của {{guard}}.",
+    "choices": [
+      {
+        "text": "Đẩy trách nhiệm sai lệch sổ sách sang ca trực cũ bằng mánh khóe",
+        "effects": {
+          "stats": {
+            "funds": -20,
+            "respect": 4,
+            "rehab": -6
+          },
+          "relationships": {
+            "guard": -3
+          },
+          "pressures": {
+            "tension": 12
+          }
+        },
+        "log": "Bạn thoát án kỷ luật trong gang tấc nhưng {{guard}} không còn chút tin tưởng nào dành cho bạn.",
+        "archetypeDelta": {
+          "CALCULATING": 1
+        }
+      },
+      {
+        "text": "Cúi đầu nhận thiếu sót trong ca trực và chấp nhận biên bản nhắc nhở",
+        "effects": {
+          "stats": {
+            "sanity": -6,
+            "rehab": 2
+          },
+          "flags": {
+            "strikes": 1
+          },
+          "relationships": {
+            "guard": 1
+          }
+        },
+        "log": "Bạn chịu một điểm trừ kỷ luật nhưng giữ được thái độ thẳng thắn trước ban giám thị.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      },
+      {
+        "text": "Trình sổ kiểm kê sạch sẽ — {{guard}} trực tiếp ký xác nhận cấp chứng chỉ tay nghề",
+        "requireRelationship": {
+          "role": "guard",
+          "min": 2
+        },
+        "effects": {
+          "stats": {
+            "rehab": 12,
+            "sanity": 10
+          },
+          "special": {
+            "sentenceReductionPercent": 10
+          },
+          "relationships": {
+            "guard": 2
+          }
+        },
+        "tags": {
+          "add": [
+            "GOOD_CONDUCT",
+            "REFORM_EDUCATED"
+          ],
+          "intensity": 2
+        },
+        "log": "Đoàn thanh tra đánh giá cao xưởng nghề. Bạn nhận được chứng chỉ tay nghề chính thức và một điểm cộng lớn cho kỳ xét giảm án.",
+        "archetypeDelta": {
+          "DISCIPLINED": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_FAM_01",
+    "phase": "ANY",
+    "priority": "HIGH",
+    "weight": 80,
+    "oneTime": true,
+    "tags": [
+      "ARC_FAMILY"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minServedMonths": 6,
+          "minFamilySupport": 1,
+          "excludedCountries": [
+            "SV"
+          ]
+        }
+      ]
+    },
+    "title": "Lá thư nhàu nát qua ô kính thăm nuôi",
+    "description": "Qua ô kính mờ đặc mùi thuốc sát trùng, người nhà cố giấu đôi mắt thâm quầng. Bạn tình cờ đọc thấy tờ giấy hẹn nợ viện phí kẹp trong túi áo họ — khoản tiền lưu ký gửi cho bạn mỗi tháng thực ra là tiền đi vay nóng.",
+    "choices": [
+      {
+        "text": "Rút khoản tiền lưu ký dành dụm gửi ngược về nhà, chấp nhận thắt lưng buộc bụng",
+        "effects": {
+          "stats": {
+            "funds": -45,
+            "sanity": 12,
+            "rehab": 6
+          },
+          "flags": {
+            "familySupport": 1
+          }
+        },
+        "delayed": [
+          {
+            "delayMonths": 6,
+            "triggerEventId": "EVT_ARC_FAM_02_CHECK",
+            "causeText": "Bạn đã nhịn ăn gửi ngược tiền lưu ký về đỡ đần gia đình lúc khốn khó"
+          }
+        ],
+        "log": "Người nhà bật khóc úp tay lên mặt kính. Túi bạn cạn sạch nhưng sợi dây gắn kết với bên ngoài bền chặt hơn bao giờ hết.",
+        "archetypeDelta": {
+          "DISCIPLINED": 2
+        }
+      },
+      {
+        "text": "Im lặng nhận tiếp tiền thăm nuôi vì trong trại không có tiền rất khó giữ mạng",
+        "effects": {
+          "stats": {
+            "funds": 25,
+            "sanity": -10
+          },
+          "flags": {
+            "familySupport": -1
+          }
+        },
+        "tags": {
+          "add": [
+            "FAMILY_ALIENATED"
+          ],
+          "intensity": 1
+        },
+        "delayed": [
+          {
+            "delayMonths": 6,
+            "triggerEventId": "EVT_ARC_FAM_02_CHECK",
+            "causeText": "Bạn đã tiếp tục nhận tiền vay nóng từ gia đình dù biết họ kiệt quệ"
+          }
+        ],
+        "log": "Bạn quay lưng bước vào hành lang với tờ biên lai lưu ký trong tay, cảm giác tội lỗi gặm nhấm suốt nhiều đêm liền.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      },
+      {
+        "text": "Dặn người nhà dừng gửi tiền từ tháng sau để tự lo cho cuộc sống bên ngoài",
+        "effects": {
+          "stats": {
+            "sanity": 6,
+            "rehab": 6
+          }
+        },
+        "log": "Bữa thăm nuôi kết thúc trong lặng lẽ nhưng nhẹ nhõm hơn. Bạn quyết tâm tự xoay xở bằng sức lao động trong trại.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1,
+          "DISCIPLINED": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_FAM_02_CHECK",
+    "phase": "ANY",
+    "priority": "HIGH",
+    "weight": 0,
+    "oneTime": true,
+    "tags": [
+      "ARC_FAMILY"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minServedMonths": 10,
+          "excludedCountries": [
+            "SV"
+          ]
+        }
+      ]
+    },
+    "title": "Bàn tay áp lên mặt kính phòng thăm nuôi",
+    "description": "Đến kỳ thăm nuôi sau nửa năm. Bước vào phòng gặp mặt, bạn hồi hộp nhìn dãy ghế bên kia lớp kính để xem ai vẫn còn chờ mình.",
+    "choices": [
+      {
+        "text": "Trò chuyện chân thành, kể rõ kế hoạch giữ sạch hồ sơ để sớm ngày trở về",
+        "effects": {
+          "stats": {
+            "sanity": 12,
+            "rehab": 6
+          },
+          "pressures": {
+            "tension": -15
+          }
+        },
+        "log": "Ba mươi phút trôi qua quá nhanh, nhưng đủ để bạn giữ ngọn lửa hy vọng cho chặng đường còn lại.",
+        "archetypeDelta": {
+          "DISCIPLINED": 1
+        }
+      },
+      {
+        "text": "Tức giận trút hết áp lực tù đày lên người đối diện vì cảm thấy bị bỏ rơi",
+        "effects": {
+          "stats": {
+            "sanity": -12
+          },
+          "flags": {
+            "familySupport": -1
+          },
+          "pressures": {
+            "tension": 15
+          }
+        },
+        "tags": {
+          "add": [
+            "FAMILY_ALIENATED"
+          ],
+          "intensity": 2
+        },
+        "log": "Ống nghe đặt mạnh xuống giá đỡ. Bạn bước về buồng trong cảm giác trống rỗng nặng nề.",
+        "archetypeDelta": {
+          "DEFIANT": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_POST_MATE_HELP",
+    "phase": "POST_RELEASE",
+    "priority": "HIGH",
+    "weight": 95,
+    "oneTime": true,
+    "tags": [
+      "REINTEGRATION",
+      "ARC_MATE"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minPostReleaseMonths": 2
+        },
+        {
+          "hasChoice": [
+            "EVT_ARC_MATE_02_SAVED:1",
+            "EVT_ARC_MATE_01:0"
+          ]
+        }
+      ]
+    },
+    "title": "Cuộc gọi từ {{cellmate}} giữa lúc cạn túi",
+    "description": "Ba nơi liên tiếp từ chối hồ sơ vì vết tiền án. Đúng lúc tiền trọ sắp cạn, điện thoại rung lên — {{cellmate}}, người nằm cạnh chiếu bạn từng cứu năm xưa, gọi từ xưởng mộc nhỏ ở ngoại ô: \"Tao giữ sẵn cho mày một chỗ thợ phụ, lương không cao nhưng sạch sẽ, không ai soi lý lịch.\"",
+    "choices": [
+      {
+        "text": "Gật đầu nhận việc ngay — bắt đầu lại từ hai bàn tay trắng cùng người anh em cũ",
+        "effects": {
+          "stats": {
+            "funds": 95,
+            "sanity": 16,
+            "rehab": 12
+          }
+        },
+        "log": "Mùi gỗ bào và tiếng máy cưa thay thế tiếng khóa sắt. Ân tình bạn gieo trong đêm tối năm nào giờ đã cứu chính cuộc đời bạn ngoài ánh sáng.",
+        "archetypeDelta": {
+          "DISCIPLINED": 2
+        }
+      },
+      {
+        "text": "Cảm ơn chân thành nhưng muốn tự mình tìm việc để không mắc nợ lại",
+        "effects": {
+          "stats": {
+            "sanity": 8,
+            "rehab": 6
+          }
+        },
+        "log": "Dù từ chối, biết rằng vẫn còn một người tin tưởng mình ngoài xã hội cũng đủ tiếp thêm sức mạnh để bạn đi tiếp.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_POST_BOSS_DEBT",
+    "phase": "POST_RELEASE",
+    "priority": "HIGH",
+    "weight": 95,
+    "oneTime": true,
+    "tags": [
+      "REINTEGRATION",
+      "ARC_BOSS"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minPostReleaseMonths": 3
+        },
+        {
+          "hasChoice": [
+            "EVT_ARC_BOSS_02_DEBT:0",
+            "EVT_ARC_BOSS_01:0"
+          ]
+        }
+      ]
+    },
+    "title": "Tiếng gõ cửa phòng trọ lúc nửa đêm",
+    "description": "Mới ra tù chưa ấm chỗ, hai gã đàn em của {{cellBoss}} đã tìm tới tận cửa phòng trọ. Chúng đặt lên bàn một cọc tiền mặt: \"Đại ca gửi lời hỏi thăm. Mày từng dính dây trong trại rồi, chạy hộ một chuyến hàng đêm nay là xóa sạch sổ nợ.\"",
+    "choices": [
+      {
+        "text": "Đẩy thẳng cọc tiền ra cửa, gom đồ chuyển trọ cắt đứt hoàn toàn quá khứ",
+        "effects": {
+          "stats": {
+            "funds": -40,
+            "sanity": -6,
+            "rehab": 14
+          }
+        },
+        "log": "Bạn tốn khoản tiền đặt cọc để đổi chỗ ở ngay trong đêm, nhưng lần này bạn chọn bước ra khỏi bóng tối mãi mãi.",
+        "archetypeDelta": {
+          "DISCIPLINED": 2
+        }
+      },
+      {
+        "text": "Nhắm mắt nhận chuyến hàng cuối lấy tiền xoay xở cuộc sống",
+        "effects": {
+          "stats": {
+            "funds": 170,
+            "rehab": -14,
+            "sanity": -8
+          }
+        },
+        "delayed": [
+          {
+            "delayMonths": 3,
+            "effects": {
+              "stats": {
+                "funds": -110,
+                "sanity": -18,
+                "rehab": -10
+              }
+            },
+            "causeText": "Chuyến hàng đêm cho đàn em {{cellBoss}} bị trinh sát lần theo — bạn mất sạch tiền chạy án và sống trong nơm nớp."
+          }
+        ],
+        "log": "Cọc tiền nóng bỏng tay giúp bạn trả hết nợ trọ, nhưng mỗi tiếng còi xe ngoài ngõ từ nay khiến bạn giật mình thon thót.",
+        "archetypeDelta": {
+          "CALCULATING": 1
+        }
+      },
+      {
+        "text": "Báo kín thông tin đầu mối cho công an quản chế để xin đổi nơi cư trú an toàn",
+        "effects": {
+          "stats": {
+            "funds": 20,
+            "sanity": -8,
+            "rehab": 10
+          }
+        },
+        "log": "Cảnh sát khu vực hỗ trợ chuyển diện quản lý cho bạn sang địa bàn khác. Một quyết định căng thẳng nhưng cắt đứt được sợi xích cũ.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "EVT_ARC_POST_TRADE_CERT",
+    "phase": "POST_RELEASE",
+    "priority": "HIGH",
+    "weight": 90,
+    "oneTime": true,
+    "tags": [
+      "REINTEGRATION",
+      "ARC_GUARD"
+    ],
+    "conditions": {
+      "allOf": [
+        {
+          "minPostReleaseMonths": 4
+        },
+        {
+          "hasChoice": [
+            "EVT_ARC_GUARD_02_AUDIT:0",
+            "EVT_ARC_GUARD_01:0"
+          ]
+        }
+      ]
+    },
+    "title": "Tờ chứng chỉ nghề từ xưởng trại giam",
+    "description": "Gã chủ xưởng cơ khí lật qua hồ sơ của bạn rồi dừng lại thật lâu ở tờ chứng chỉ tay nghề và giấy nhận xét cải tạo tốt có chữ ký của {{guard}}: \"Tôi không quan tâm quá khứ, miễn tay nghề cậu làm được việc đúng hạn.\"",
+    "choices": [
+      {
+        "text": "Nhận hợp đồng thử việc chính thức toàn thời gian",
+        "effects": {
+          "stats": {
+            "funds": 115,
+            "sanity": 14,
+            "rehab": 12
+          }
+        },
+        "log": "Những tháng ngày cắm cúi trong bụi gỗ ở trại giam cuối cùng đã mở ra một cánh cửa lương thiện ngoài đời.",
+        "archetypeDelta": {
+          "DISCIPLINED": 2
+        }
+      },
+      {
+        "text": "Xin nhận làm theo ca để còn thời gian chăm lo gia đình",
+        "effects": {
+          "stats": {
+            "funds": 70,
+            "sanity": 16,
+            "rehab": 8
+          }
+        },
+        "log": "Thu nhập vừa đủ sống nhưng bạn có thời gian hàn gắn lại những tháng năm xa cách với người thân.",
+        "archetypeDelta": {
+          "PRAGMATIC_SURVIVOR": 1
         }
       }
     ]

@@ -32,6 +32,7 @@ export function SummaryCard({ runOverride, onClose }: Props = {}) {
   const fact = factFor(p.countryId, factGroup)
   const showFacts = run.settings.showRealWorldFacts
   const monthlyEntries = run.eventLog.filter(entry => entry.kind === 'month')
+  const causalityEntries = run.eventLog.filter(entry => Boolean(entry.cause))
 
   async function downloadPng(format: 'mobile' | 'desktop') {
     if (!run) return
@@ -146,6 +147,22 @@ export function SummaryCard({ runOverride, onClose }: Props = {}) {
             ))}
           </ol>
         </details>
+      )}
+      {causalityEntries.length > 0 && (
+        <section aria-label="Chuỗi nhân quả của bạn" className="summary-causality">
+          <h3>Chuỗi nhân quả của bạn</h3>
+          <ol className="summary-timeline summary-causality-list">
+            {causalityEntries.map((ev, idx) => (
+              <li key={`${ev.month}-${idx}`}>
+                <small>Tháng {ev.month}</small>
+                <span className="summary-causality-item">
+                  <em className="summary-cause-label">{ev.cause}</em>
+                  <span><strong>{ev.title}:</strong> {ev.text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
       {p.majorEvents.length > 0 && (
         <section aria-label="Timeline sự kiện lớn">

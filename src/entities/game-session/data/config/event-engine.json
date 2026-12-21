@@ -6,5 +6,9 @@
     2
   ],
   "passiveEventChance": 0.2,
-  "seasonalEventChance": 1.0
+  "seasonalEventChance": 1.0,
+  "majorEventChance": 0.3,
+  "majorEventChanceReleased": 0.3,
+  "minQuietMonthsBetweenMajor": 2,
+  "minorRepeatWindowMonths": 12
 }

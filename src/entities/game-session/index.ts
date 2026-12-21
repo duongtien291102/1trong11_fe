@@ -22,6 +22,13 @@ export {
   comparisonNotice,
 } from './model/catalog'
 export { purchaseAllowed, phaseOf, clamp, getDominantArchetype, defaultArchetypeScores, defaultAutoCanteen, countrySpecialtyPurchases } from './model/rules'
+export {
+  castRoleLabels,
+  defaultPressures,
+  defaultRelationships,
+  pressureWarnings,
+  relationshipStatus,
+} from './model/causality'
 export { endingLabel, isPeacemaker, resolveNpcPolicy } from './model/engine'
 export { choiceActualCost, choiceUnlocked } from './model/events'
 export { factFor } from './model/facts'
@@ -88,6 +95,10 @@ export { defaultMeta, formatCastText } from './model/spawn'
 export type {
   Run,
   Actor,
+  ActorPressures,
+  ActorRelationships,
+  CastRole,
+  PendingCause,
   Stats,
   Flags,
   Purchase,
