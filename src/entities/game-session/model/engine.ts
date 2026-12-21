@@ -26,10 +26,10 @@ function watch(a: Actor) {
   return [a.flags.gangTier, a.flags.isSnitch, a.flags.strikes, a.flags.solitaryMonths].join('/')
 }
 
-function stopReason(a: Actor, previousFlags: string) {
-  if (a.stats.health < 25) return 'Sức khỏe dưới 25.'
-  if (a.stats.sanity < 25) return 'Tinh thần dưới 25.'
-  if (a.stats.funds < 0) return 'Tiền lưu ký đang âm.'
+function stopReason(a: Actor, previousFlags: string, prevStats: { health: number; sanity: number; funds: number }) {
+  if (prevStats.health >= 25 && a.stats.health < 25) return 'Sức khỏe vừa tụt xuống dưới 25.'
+  if (prevStats.sanity >= 25 && a.stats.sanity < 25) return 'Tinh thần vừa tụt xuống dưới 25.'
+  if (prevStats.funds >= 0 && a.stats.funds < 0) return 'Tiền lưu ký vừa bị âm.'
   if (previousFlags !== watch(a)) return 'Cấp băng nhóm, tình trạng chỉ điểm hoặc kỷ luật vừa thay đổi.'
   return ''
 }
@@ -55,8 +55,9 @@ export function choose(run: Run, id: string, index: number, month: number) {
   return res.success
 }
 
-export function autoSpeed(run: Run, speed: 1 | 2 | 4 | 16) {
+export function autoSpeed(run: Run, speed: 1 | 2 | 4 | 16, newbieOnboarding = false): 1 | 2 | 4 | 16 {
   const p = run.player
+  if (newbieOnboarding && p.status === 'IN_PRISON' && run.currentMonth < 3) return 1
   const upcomingReview =
     (p.served + 1) % 12 === 0 &&
     p.totalReductionsCount < 2 &&
@@ -68,6 +69,7 @@ export function autoSpeed(run: Run, speed: 1 | 2 | 4 | 16) {
 export function buy(run: Run, action: keyof typeof purchases) {
   if (run.ending || run.pending) return false
   const before = watch(run.player)
+  const prevStats = { health: run.player.stats.health, sanity: run.player.stats.sanity, funds: run.player.stats.funds }
   const outcome = purchaseWithOutcome(run.player, action, run.currentMonth)
   if (!outcome.ok) return false
   const spec = purchases[action]
@@ -91,6 +93,6 @@ export function buy(run: Run, action: keyof typeof purchases) {
     run.pauseReason = 'Sức khỏe đã kiệt quệ.'
     return true
   }
-  run.pauseReason = stopReason(run.player, before)
+  run.pauseReason = stopReason(run.player, before, prevStats)
   return true
 }

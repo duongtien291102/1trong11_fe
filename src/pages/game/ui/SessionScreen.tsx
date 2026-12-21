@@ -26,6 +26,7 @@ import { SessionCalendar } from '../../../widgets/session-calendar'
 import { SummaryCard } from '../../../widgets/summary-card'
 import logoImg from '../assets/logo.webp'
 import { CourtyardScene } from './CourtyardScene'
+import { InstructionModal } from './InstructionModal'
 import { PrisonerAvatar } from './PrisonerAvatar'
 
 interface Props {
@@ -55,13 +56,19 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
   const speed = useStore(gameSession, s => s.speed)
   const status = useStore(gameSession, s => s.status)
   const error = useStore(gameSession, s => s.error)
+  const history = useStore(gameSession, s => s.history)
+  const onboardingSeen = useStore(gameSession, s => s.onboardingSeen)
 
   const [tab, setTab] = useState<'journal' | 'compare'>('journal')
   const [showMemo, setShowMemo] = useState(false)
+  const [showInstructions, setShowInstructions] = useState(false)
+  const [intakeNote, setIntakeNote] = useState('')
+  const [enteredCell, setEnteredCell] = useState(false)
   const [draft, setDraft] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
 
   if (!run) return null
+  const isNewbie = !run.meta.hasCompletedRun && history.length === 0
 
   const p = run.player
   const home = country(p.countryId)
@@ -94,7 +101,20 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
   }
 
   // Spawn / Intake view at month 0 before starting
-  if (month === 0 && !run.ending) {
+  if (month === 0 && !run.ending && !enteredCell) {
+    function beginMonth1(startPausedForNewbie: boolean) {
+      const trimmed = intakeNote.trim().slice(0, 200)
+      if (trimmed) {
+        gameSession.getState().note(`Mục tiêu nhập trại: ${trimmed}`)
+      }
+      if (startPausedForNewbie) {
+        setEnteredCell(true)
+      } else {
+        gameSession.getState().dismissOnboarding()
+        gameSession.getState().play()
+        gameSession.getState().advanceMonth()
+      }
+    }
     return (
       <main className="session intake-view">
         <header className="transport">
@@ -132,6 +152,13 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
               <div><dt>Thời hạn tham chiếu</dt><dd>{p.sentenceTotal} tháng ({(p.sentenceTotal / 12).toFixed(1)} năm)</dd></div>
               <div><dt>Hậu phương gia đình</dt><dd>Mức {p.flags.familySupport} / 3</dd></div>
               {p.flags.isWrongful && <div><dt>Tình tiết đặc biệt</dt><dd>Án oan nghiêm trọng</dd></div>}
+              {p.cast && (
+                <>
+                  <div><dt>Cầm đầu khu</dt><dd>{p.cast.cellBoss}</dd></div>
+                  <div><dt>Bạn cùng buồng</dt><dd>{p.cast.cellmate}</dd></div>
+                  <div><dt>Quản giáo phụ trách</dt><dd>{p.cast.guard}</dd></div>
+                </>
+              )}
             </dl>
             <h3>5 Chỉ số khởi đầu</h3>
             <div className="intake-stats">
@@ -151,11 +178,25 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
                 </label>
               ))}
             </fieldset>
+            <div className="intake-note-box">
+              <label htmlFor="intake-note-input">Mục tiêu hoặc suy nghĩ ngày đầu nhập trại (tùy chọn)</label>
+              <input
+                id="intake-note-input"
+                type="text"
+                maxLength={200}
+                value={intakeNote}
+                onChange={e => setIntakeNote(e.target.value)}
+                placeholder="Ví dụ: Cố giữ sạch hồ sơ để sớm về với gia đình..."
+              />
+            </div>
             <div className="intake-actions">
-              <button type="button" className="primary" onClick={() => {
-                gameSession.getState().play()
-                gameSession.getState().advanceMonth()
-              }}>Bắt đầu tháng 1</button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => beginMonth1(isNewbie)}
+              >
+                {isNewbie ? 'Bước vào buồng giam' : 'Bắt đầu tháng 1'}
+              </button>
             </div>
           </section>
 
@@ -191,9 +232,18 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
           <div className="clock"><strong>{month}</strong> tháng</div>
           <div className="progress">
             <span>
-              {phaseLabels[run.phase]} · Năm {year} · {(baseMonthMs / speed / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} giây/tháng
+              {phaseLabels[run.phase]} · Năm {year} · Tiến độ án {progressRatio}% · {(baseMonthMs / speed / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} giây/tháng
             </span>
-            <div><i style={{ width: `${progressRatio}%` }} /></div>
+            <div aria-label="Thời gian trôi trong tháng hiện tại">
+              <i
+                key={`${month}-${speed}`}
+                className="month-tick-bar"
+                style={{
+                  animationDuration: `${baseMonthMs / speed}ms`,
+                  animationPlayState: status === 'running' ? 'running' : 'paused',
+                }}
+              />
+            </div>
           </div>
         </div>
         <nav className="toolbar" aria-label="Điều khiển ván">
@@ -206,6 +256,7 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
             {showFacts ? 'Ẩn dữ liệu thực tế' : 'Hiện dữ liệu thực tế'}
           </button>
           <button type="button" onClick={openMemo}>✎ Ghi chú</button>
+          <button type="button" onClick={() => setShowInstructions(true)}>? Hướng dẫn</button>
           <button type="button" onClick={onFont} aria-pressed={largeFont} aria-label="Tăng cỡ chữ">A+</button>
           <button type="button" aria-label="Đổi giao diện sáng hoặc tối" onClick={onTheme}>◐</button>
         </nav>
@@ -213,6 +264,25 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
 
       {error && (
         <div className="save-error" role="alert">{error}</div>
+      )}
+
+      {isNewbie && !onboardingSeen && month === 0 && !run.ending && (
+        <div className="newbie-guide-banner" role="region" aria-label="Hướng dẫn nhanh ngày đầu">
+          <span>
+            <strong>Ngày đầu nhập trại:</strong> Xem <strong>5 chỉ số</strong> bên trái, chọn <strong>Chế độ sinh hoạt</strong> ở giữa, rồi bấm <strong>▷ Bắt đầu Tháng 1</strong>. (3 tháng đầu giữ nhịp 1× để bạn làm quen.)
+          </span>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              gameSession.getState().dismissOnboarding()
+              gameSession.getState().play()
+              gameSession.getState().advanceMonth()
+            }}
+          >
+            Đã hiểu, chạy ngay ▷
+          </button>
+        </div>
       )}
 
       {run.ending ? (
@@ -431,6 +501,7 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
 
       <EventModal />
       <ReflectionModal />
+      <InstructionModal open={showInstructions} onClose={() => setShowInstructions(false)} />
     </main>
   )
 }

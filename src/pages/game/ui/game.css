@@ -354,3 +354,48 @@
   padding-left: .55rem;
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
+
+.intake-note-box { display: grid; gap: .35rem; }
+.intake-note-box label { font-size: .82rem; color: var(--muted); }
+.intake-note-box input { width: 100%; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); font-size: .88rem; }
+.newbie-guide-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin: .75rem clamp(1rem,1.55vw,2rem) 0;
+  padding: .65rem .9rem;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--teal) 45%, transparent);
+  background: color-mix(in srgb, var(--teal) 10%, var(--card));
+  font-size: .86rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+@keyframes month-tick {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.progress i.month-tick-bar {
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation-name: month-tick;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+  min-width: 0;
+}
+.toolbar .pause-note {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

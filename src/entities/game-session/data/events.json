@@ -25,7 +25,7 @@
       ]
     },
     "title": "Tháng 1 — Cửa sắt khép lại & ánh mắt dò xét",
-    "description": "Tiếng khóa sập vang dội. Trong dãy buồng giam ồn ào của Mỹ, người đàn ông bặm trợn nằm giường tầng dưới hất hàm hỏi bạn có thuốc lá, tiền mặt hay 'hàng' gì mang theo không.",
+    "description": "{{guard}} sập cửa thép khu giam lại phía sau lưng. Từ băng ghế sắt đối diện, ánh mắt của {{cellBoss}} lướt qua đôi giày của bạn trong khi {{cellmate}} khẽ ra hiệu im lặng.",
     "choices": [
       {
         "text": "Giữ im lặng, quan sát xung quanh và không vội trả lời",
@@ -37,6 +37,9 @@
           "stats": {
             "sanity": -3,
             "respect": -2
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Bạn giữ nhịp thở đều, quan sát từng ánh mắt trong phòng trước khi lên tiếng.",
@@ -55,6 +58,9 @@
             "health": -10,
             "respect": 8,
             "sanity": 2
+          },
+          "relationships": {
+            "cellmate": 1
           }
         },
         "log": "Một cú đẩy va vào thành sắt khiến bạn rớm máu, nhưng giọng điệu lì lợm buộc hắn phải chùn lại.",
@@ -78,6 +84,10 @@
             "funds": -20,
             "sanity": 4,
             "respect": 2
+          },
+          "relationships": {
+            "guard": -2,
+            "cellBoss": 1
           }
         },
         "log": "Khoản chi nhỏ đổi lấy một góc giường sạch sẽ và bớt đi một cái gai trước mắt.",
@@ -113,7 +123,7 @@
       ]
     },
     "title": "Tháng 2 — Luật bất thành văn của khu giam",
-    "description": "Sang tháng thứ hai, nhóm cầm đầu phân chia khu vực ngồi sinh hoạt và ra hiệu bạn phải dọn dẹp khu rửa mặt chung mỗi sáng.",
+    "description": "Sân tập buổi sáng đặc quánh luật bất thành văn. {{cellBoss}} kiểm tra xem người mới có biết chỗ đứng của mình, còn {{cellmate}} ghé tai dặn bạn giữ kín mọi chuyện.",
     "choices": [
       {
         "text": "Chấp hành phần việc được giao và giữ nề nếp gọn gàng",
@@ -126,6 +136,9 @@
             "health": -3,
             "rehab": 4,
             "sanity": -2
+          },
+          "relationships": {
+            "cellBoss": 1
           }
         },
         "log": "Bạn hoàn thành phần việc đúng giờ, không gây thêm cớ để ai bắt bẻ.",
@@ -144,6 +157,9 @@
             "funds": -10,
             "respect": 4,
             "sanity": 2
+          },
+          "relationships": {
+            "cellmate": 2
           }
         },
         "log": "Bạn đề xuất phương án chia lịch rõ ràng, giảm bớt phần gánh nặng một mình.",
@@ -161,6 +177,10 @@
             "health": -5,
             "respect": 5,
             "sanity": -3
+          },
+          "relationships": {
+            "guard": 1,
+            "cellBoss": -1
           }
         },
         "log": "Lời phản bác khiến không khí căng như dây đàn, nhưng vài người bắt đầu để ý tới bản lĩnh của bạn.",
@@ -196,7 +216,7 @@
       ]
     },
     "title": "Tháng 3 — Ngã rẽ đầu tiên sau cú sốc nhập trại",
-    "description": "Hết quý đầu tiên, ranh giới giữa các nhóm sinh hoạt trong khu giam lộ rõ. Một bạn tù lớn tuổi gợi ý bạn chọn hướng đi dài hơi.",
+    "description": "Ba tháng đầu đủ để bạn hiểu rõ giá của từng quyết định trong trại giam Mỹ. {{guard}} vừa chốt đánh giá quý đầu cho hồ sơ của bạn.",
     "choices": [
       {
         "text": "Tập trung hồ sơ cải tạo, tránh xa mọi tranh chấp",
@@ -208,6 +228,9 @@
             "rehab": 5,
             "sanity": 4,
             "respect": -3
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Bạn chọn đi con đường kỷ luật, gác lại những cuộc tranh hơn thua trong buồng.",
@@ -225,6 +248,10 @@
           "stats": {
             "sanity": 3,
             "respect": 2
+          },
+          "relationships": {
+            "cellBoss": 1,
+            "cellmate": 1
           }
         },
         "log": "Bạn không đứng hẳn về phe nào, giữ khoảng cách an toàn trước mọi biến động.",
@@ -259,7 +286,7 @@
       ]
     },
     "title": "Tháng 1 — Nhận chỗ nằm & làm quen buồng giam",
-    "description": "Bước vào buồng giam tập thể tại Việt Nam, bạn được chỉ vị trí trên bệ gạch và nghe phổ biến các quy tắc sinh hoạt chung của phòng.",
+    "description": "{{guard}} mở khóa buồng giam tập thể, chỉ thẳng vào chỗ nằm cuối dãy và đọc to nội quy thép. Phía trong, {{cellBoss}} đang nhìn bạn dò xét bên cạnh {{cellmate}}.",
     "choices": [
       {
         "text": "Nghiêm túc lắng nghe, xếp gọn tư trang đúng quy định",
@@ -270,6 +297,9 @@
           "stats": {
             "rehab": 6,
             "sanity": 2
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Tác phong gọn gàng giúp bạn nhanh chóng hòa nhập với nếp sinh hoạt chung.",
@@ -286,6 +316,9 @@
           "stats": {
             "sanity": 3,
             "respect": 1
+          },
+          "relationships": {
+            "cellmate": 1
           }
         },
         "log": "Bạn giữ thái độ điềm đạm, nhã nhặn nhưng chưa vội mở lòng quá sớm.",
@@ -303,6 +336,10 @@
             "health": -5,
             "respect": 5,
             "rehab": -4
+          },
+          "relationships": {
+            "guard": -2,
+            "cellBoss": 1
           }
         },
         "log": "Thái độ gai góc khiến bạn mất điểm thi đua ngay từ những ngày đầu.",
@@ -338,7 +375,7 @@
       ]
     },
     "title": "Tháng 2 — Phân công trực buồng & chia sẻ khẩu phần",
-    "description": "Sang tháng thứ hai, buồng giam luân phiên trực vệ sinh và chia sẻ đồ ăn tiếp tế/căn-tin giữa những người cùng phòng.",
+    "description": "Đến lượt phân công trực vệ sinh và chia khẩu phần ăn. {{cellBoss}} im lặng chờ xem người mới ứng xử ra sao, trong khi {{cellmate}} mệt mỏi nhìn bạn cầu viện.",
     "choices": [
       {
         "text": "Nhận phần trực khó và hỗ trợ người lớn tuổi trong phòng",
@@ -351,6 +388,10 @@
             "health": -4,
             "respect": 7,
             "rehab": 4
+          },
+          "relationships": {
+            "cellmate": 2,
+            "cellBoss": 1
           }
         },
         "log": "Sự thẳng thắn và nhiệt tình giúp bạn tạo được thiện cảm rõ rệt trong buồng.",
@@ -369,6 +410,9 @@
             "funds": -10,
             "sanity": 4,
             "rehab": 2
+          },
+          "relationships": {
+            "cellBoss": 1
           }
         },
         "log": "Cách thương lượng nhẹ nhàng giúp bạn giữ được sức khỏe và sự thoải mái.",
@@ -403,7 +447,7 @@
       ]
     },
     "title": "Tháng 3 — Định hình nếp cải tạo ban đầu",
-    "description": "Ba tháng trôi qua, bạn đã quen tiếng kẻng báo thức và nhịp sinh hoạt tập thể. Đã đến lúc chọn cách đi đường dài.",
+    "description": "Chín mươi ngày đầu sau song sắt đã qua. {{guard}} điểm lại sổ nhận xét quý đầu, còn {{cellBoss}} và {{cellmate}} đều đã nắm rõ tính cách của bạn.",
     "choices": [
       {
         "text": "Kiên trì giữ kỷ luật, hướng tới xếp loại cải tạo tốt",
@@ -414,6 +458,9 @@
           "stats": {
             "rehab": 6,
             "sanity": 3
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Bạn đặt trọng tâm vào việc rèn luyện bản thân để mở đường cho các đợt xét giảm án.",
@@ -431,6 +478,10 @@
           "stats": {
             "health": 2,
             "respect": 3
+          },
+          "relationships": {
+            "cellmate": 1,
+            "cellBoss": 1
           }
         },
         "log": "Bạn chọn cách đi không quá phô trương nhưng vẫn chủ động trước các tình huống.",
@@ -466,7 +517,7 @@
       ]
     },
     "title": "Tháng 1 — Không khí ngột ngạt dưới chế độ khẩn cấp",
-    "description": "Trong không gian chật chội và căng thẳng cao độ tại El Salvador, mọi cử động đều bị giám sát gắt gao và áp lực từ các nhóm giam giữ đè nặng.",
+    "description": "Hơi nóng hầm hập phả qua chấn song. {{guard}} quát to lệnh quỳ xếp hàng điểm danh, còn {{cellBoss}} gầm ghè giữ trật tự tuyệt đối trong buồng giam chật cứng.",
     "choices": [
       {
         "text": "Nép sát góc buồng, giữ im lặng tuyệt đối để tránh chú ý",
@@ -477,6 +528,9 @@
           "stats": {
             "sanity": -4,
             "health": -3
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Bạn thu mình lại, cố gắng giảm thiểu mọi va chạm trong môi trường cực kỳ căng thẳng.",
@@ -494,6 +548,9 @@
             "health": -12,
             "respect": 8,
             "sanity": -2
+          },
+          "relationships": {
+            "cellBoss": 1
           }
         },
         "log": "Bạn chịu thương tích sau màn xô xát chớp nhoáng nhưng không chịu lùi bước hoàn toàn.",
@@ -516,6 +573,10 @@
           "stats": {
             "sanity": -2,
             "rehab": 2
+          },
+          "relationships": {
+            "guard": -2,
+            "cellBoss": -1
           }
         },
         "log": "Bạn đọc nhanh quy tắc sinh tồn khắc nghiệt để tự điều chỉnh cách ứng xử.",
@@ -551,7 +612,7 @@
       ]
     },
     "title": "Tháng 2 — Tranh giành nguồn lực tối thiểu",
-    "description": "Khẩu phần ít ỏi và không gian bí bách khiến mâu thuẫn dễ bùng phát chỉ vì một chút nước uống hay chỗ tựa lưng.",
+    "description": "Khẩu phần và nước sạch chỉ vừa đủ cầm hơi. {{cellmate}} chia ánh mắt tuyệt vọng với bạn ngay trước mặt nhóm đàn em của {{cellBoss}}.",
     "choices": [
       {
         "text": "Nhường phần nhỉnh hơn cho người kiệt sức để đổi sự bình yên",
@@ -564,6 +625,9 @@
             "health": -4,
             "respect": 4,
             "sanity": 2
+          },
+          "relationships": {
+            "cellmate": 2
           }
         },
         "log": "Sự nhún nhường đúng lúc giúp hạ nhiệt căng thẳng trong buồng giam.",
@@ -582,6 +646,9 @@
             "health": -6,
             "funds": -10,
             "sanity": -3
+          },
+          "relationships": {
+            "cellBoss": 2
           }
         },
         "log": "Bạn giữ được phần của mình nhưng phải trả giá bằng sức lực và sự căng thẳng.",
@@ -616,7 +683,7 @@
       ]
     },
     "title": "Tháng 3 — Vượt qua quý đầu khắc nghiệt",
-    "description": "Ba tháng đầu tiên khép lại. Bạn đã phần nào làm quen với nhịp sống khắc nghiệt và sức ép liên tục của hệ thống.",
+    "description": "Bạn đã sống sót qua quý đầu tiên dưới chế độ khẩn cấp. {{guard}} lạnh lùng ghi nhận hành vi của bạn, còn {{cellBoss}} bắt đầu nhớ mặt bạn.",
     "choices": [
       {
         "text": "Giữ nhịp kỷ luật cá nhân, tập trung bảo toàn sức khỏe",
@@ -629,6 +696,9 @@
             "health": 4,
             "sanity": 3,
             "rehab": 3
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Bạn củng cố lại thể lực và sự tỉnh táo để bước tiếp.",
@@ -646,6 +716,9 @@
             "funds": -10,
             "sanity": 4,
             "respect": 3
+          },
+          "relationships": {
+            "cellBoss": 2
           }
         },
         "log": "Bạn tính toán kỹ từng bước đi để không rơi vào thế bị động.",
@@ -681,7 +754,7 @@
       ]
     },
     "title": "Tháng 1 — Chìa khóa phòng riêng & nhịp sống mới",
-    "description": "Khác với hình dung về nhà tù truyền thống, bạn nhận phòng riêng có cửa sổ và được cán bộ trao đổi cởi mở về nếp sinh hoạt tại Na Uy.",
+    "description": "{{guard}} bàn giao chìa khóa phòng riêng và lịch sinh hoạt cá nhân. Ở khu sinh hoạt chung, {{cellmate}} thân thiện chào hỏi còn {{cellBoss}} gật đầu quan sát.",
     "choices": [
       {
         "text": "Lập thời gian biểu sinh hoạt, đọc sách và rèn luyện đều đặn",
@@ -692,6 +765,9 @@
           "stats": {
             "rehab": 6,
             "sanity": 6
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Bạn nhanh chóng thiết lập nếp sinh hoạt điều độ trong không gian yên tĩnh.",
@@ -709,6 +785,9 @@
           "stats": {
             "rehab": 4,
             "sanity": 5
+          },
+          "relationships": {
+            "cellmate": 2
           }
         },
         "log": "Bạn nắm rõ các cơ chế hỗ trợ ngay từ tháng đầu để lên kế hoạch chủ động.",
@@ -725,6 +804,9 @@
           "stats": {
             "sanity": 7,
             "health": 2
+          },
+          "relationships": {
+            "guard": -1
           }
         },
         "log": "Khoảng lặng riêng tư giúp bạn xoa dịu áp lực tâm lý sau biến cố pháp lý.",
@@ -760,7 +842,7 @@
       ]
     },
     "title": "Tháng 2 — Sinh hoạt đơn vị & không gian đối thoại",
-    "description": "Trong các buổi sinh hoạt chung của đơn vị, mọi người tự nấu ăn và trao đổi ý kiến về việc giữ trật tự, tôn trọng ranh giới cá nhân.",
+    "description": "Buổi họp dãy tuần này bàn về việc phân công nấu ăn chung. {{cellmate}} và {{cellBoss}} lắng nghe ý kiến của người mới như một thành viên bình đẳng.",
     "choices": [
       {
         "text": "Góp ý thẳng thắn khi thấy cách phân chia chưa hợp lý",
@@ -772,6 +854,10 @@
           "stats": {
             "sanity": 4,
             "rehab": 3
+          },
+          "relationships": {
+            "cellmate": 2,
+            "cellBoss": 1
           }
         },
         "log": "Bạn bày tỏ quan điểm rõ ràng trong buổi họp đơn vị mà không cần va chạm thể xác.",
@@ -789,6 +875,9 @@
           "stats": {
             "sanity": 6,
             "health": 3
+          },
+          "relationships": {
+            "guard": 1
           }
         },
         "log": "Những bữa ăn chung giản dị giúp bạn giảm bớt cảm giác xa lạ.",
@@ -824,7 +913,7 @@
       ]
     },
     "title": "Tháng 3 — Xác lập hướng đi cho chặng thụ án",
-    "description": "Sau 3 tháng ổn định tại cơ sở cải huấn, bạn bắt đầu định hình rõ hơn việc mình muốn tập trung vào đâu trước khi bước sang giai đoạn tiếp theo.",
+    "description": "Kết thúc 3 tháng đầu tiên, {{guard}} ngồi đối diện cùng bạn lập kế hoạch học nghề và cải tạo dài hạn cho phần án còn lại.",
     "choices": [
       {
         "text": "Theo đuổi mục tiêu học tập và cải thiện lý lịch dài hạn",
@@ -836,6 +925,9 @@
           "stats": {
             "rehab": 6,
             "sanity": 5
+          },
+          "relationships": {
+            "guard": 2
           }
         },
         "log": "Bạn chọn đầu tư cho tri thức và lộ trình quay lại xã hội vững vàng.",
@@ -852,6 +944,9 @@
           "stats": {
             "sanity": 5,
             "rehab": 3
+          },
+          "relationships": {
+            "cellmate": 2
           }
         },
         "log": "Bạn giữ sự bình thản, không vội vàng chạy theo mọi hoạt động.",

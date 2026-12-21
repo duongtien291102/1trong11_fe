@@ -1,23 +1,101 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
-import { archetypeLabels, castRoleLabels, choiceActualCost, choiceUnlocked, eventById, formatCastText, formatFunds, gameSession, relationshipStatus } from '../../../entities/game-session'
+import { archetypeLabels, castRoleLabels, choiceActualCost, choiceUnlocked, eventById, formatCastText, formatFunds, gameSession, relationshipStatus, statNames, type CastRole, type Stats } from '../../../entities/game-session'
 import './event-modal.css'
 
 export function EventModal() {
   const run = useStore(gameSession, s => s.run)
+  const lastOutcome = useStore(gameSession, s => s.lastOutcome)
+  const fastEvents = useStore(gameSession, s => s.fastEvents)
   const [deferredKey, setDeferredKey] = useState<string | null>(null)
   const firstBtn = useRef<HTMLButtonElement>(null)
+  const continueBtn = useRef<HTMLButtonElement>(null)
 
   const eventKey = run?.pending ? `${run.currentMonth}:${run.pending}` : null
   const isDeferred = eventKey !== null && deferredKey === eventKey
 
   useEffect(() => {
-    if (run?.pending && !isDeferred) {
+    if (lastOutcome) {
+      continueBtn.current?.focus()
+    } else if (run?.pending && !isDeferred) {
       firstBtn.current?.focus()
     }
-  }, [run?.pending, isDeferred])
+  }, [run?.pending, isDeferred, lastOutcome])
 
-  if (!run || !run.pending || run.ending) return null
+  useEffect(() => {
+    if (!lastOutcome) return
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        gameSession.getState().dismissOutcome()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lastOutcome])
+
+  if (!run || run.ending) return null
+
+  if (lastOutcome) {
+    const p = run.player
+    const statKeys = (Object.keys(lastOutcome.deltas) as Array<keyof Stats>).filter(k => (lastOutcome.deltas[k] ?? 0) !== 0)
+    const relKeys = (Object.keys(lastOutcome.relDeltas) as CastRole[]).filter(k => (lastOutcome.relDeltas[k] ?? 0) !== 0)
+    return (
+      <div className="modal-backdrop" role="presentation">
+        <section className="card event-modal outcome-modal" role="dialog" aria-modal="true" aria-labelledby="outcome-modal-title">
+          <header className="event-head">
+            <span className="event-phase">Kết quả · Tháng {lastOutcome.month}</span>
+            <h2 id="outcome-modal-title">{lastOutcome.title}</h2>
+            {lastOutcome.cause && (
+              <p className="event-cause-banner" role="note">{lastOutcome.cause}</p>
+            )}
+          </header>
+          <p className="outcome-choice-label">Bạn chọn: <strong>{lastOutcome.choiceText}</strong></p>
+          <p className="event-desc">{lastOutcome.outcomeText}</p>
+          {(statKeys.length > 0 || relKeys.length > 0) && (
+            <div className="outcome-chips" aria-label="Biến động chỉ số">
+              {statKeys.map(k => {
+                const v = lastOutcome.deltas[k]!
+                const positive = v > 0
+                return (
+                  <span key={k} className={`outcome-chip ${positive ? 'chip-pos' : 'chip-neg'}`}>
+                    {statNames[k]} {k === 'funds' ? formatFunds(v, p.countryId, { signed: true }) : `${v > 0 ? '+' : ''}${v}`}
+                  </span>
+                )
+              })}
+              {relKeys.map(role => {
+                const v = lastOutcome.relDeltas[role]!
+                const cur = relationshipStatus(p.relationships?.[role] ?? 0).label
+                return (
+                  <span key={role} className={`outcome-chip ${v > 0 ? 'chip-pos' : 'chip-neg'}`}>
+                    {castRoleLabels[role]}: {cur} ({v > 0 ? '+' : ''}{v})
+                  </span>
+                )
+              })}
+            </div>
+          )}
+          {lastOutcome.tip && (
+            <p className="outcome-tip" role="note">{lastOutcome.tip}</p>
+          )}
+          <div className="outcome-actions">
+            <button ref={continueBtn} type="button" className="primary" onClick={() => gameSession.getState().dismissOutcome()}>
+              Tiếp tục (Enter)
+            </button>
+            <label className="fast-events-toggle">
+              <input
+                type="checkbox"
+                checked={fastEvents}
+                onChange={e => gameSession.getState().setFastEvents(e.target.checked)}
+              />
+              <span>Tự đóng kết quả (Chơi nhanh)</span>
+            </label>
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  if (!run.pending) return null
   const event = eventById(run.pending)
   if (!event) return null
 

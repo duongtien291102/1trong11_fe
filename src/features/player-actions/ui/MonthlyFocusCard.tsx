@@ -66,7 +66,8 @@ export function MonthlyFocusCard() {
     if (wasRunningRef.current) {
       wasRunningRef.current = false
       const cur = gameSession.getState().run
-      if (cur && !cur.ending && !cur.pending && !cur.pendingReflection) {
+      const safeToResume = !cur?.pauseReason || cur.pauseReason === 'Bạn đã tạm dừng.'
+      if (cur && safeToResume && !cur.ending && !cur.pending && !cur.pendingReflection) {
         gameSession.getState().play()
       }
     }

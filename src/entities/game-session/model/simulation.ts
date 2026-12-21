@@ -32,10 +32,10 @@ function watch(a: Actor): string {
   return [a.flags.gangTier, a.flags.isSnitch, a.flags.strikes, a.flags.solitaryMonths].join('/')
 }
 
-function stopReason(a: Actor, previousFlags: string): string {
-  if (a.stats.health < 25) return 'Sức khỏe dưới 25.'
-  if (a.stats.sanity < 25) return 'Tinh thần dưới 25.'
-  if (a.stats.funds < 0) return 'Tiền lưu ký đang âm.'
+function stopReason(a: Actor, previousFlags: string, prevStats: { health: number; sanity: number; funds: number }): string {
+  if (prevStats.health >= 25 && a.stats.health < 25) return 'Sức khỏe vừa tụt xuống dưới 25.'
+  if (prevStats.sanity >= 25 && a.stats.sanity < 25) return 'Tinh thần vừa tụt xuống dưới 25.'
+  if (prevStats.funds >= 0 && a.stats.funds < 0) return 'Tiền lưu ký vừa bị âm.'
   if (previousFlags !== watch(a)) return 'Cấp băng nhóm, tình trạng chỉ điểm hoặc kỷ luật vừa thay đổi.'
   return ''
 }
@@ -290,6 +290,7 @@ export function resolveMonth(
     run.pendingChoiceId = `${action.eventId}:${action.choiceIndex}`
     const p = run.player
     const before = watch(p)
+    const prevStatsSnap = { health: p.stats.health, sanity: p.stats.sanity, funds: p.stats.funds }
     const strikesBefore = p.flags.strikes
     const prison = p.status === 'IN_PRISON'
     const outcome = resolveChoice(p, event, choice, action.month, content.tagDefinitions, action.choiceIndex)
@@ -328,7 +329,7 @@ export function resolveMonth(
       choice: formatCastText(choice.text, p),
       ...(causeNote ? { cause: causeNote } : {}),
     })
-    run.pauseReason = stopReason(p, before)
+    run.pauseReason = stopReason(p, before, prevStatsSnap)
 
     if (prison && p.status === 'RELEASED') {
       run.phase = 'POST_RELEASE'
@@ -346,10 +347,8 @@ export function resolveMonth(
     }
 
     const phase = checkEndingStep(run)
-    if (run.ending || run.currentMonth % 6 === 0) {
-      run.comparison = structuredClone([run.player, ...run.npcs])
-      run.comparisonMonth = run.currentMonth
-    }
+    run.comparison = structuredClone([run.player, ...run.npcs])
+    run.comparisonMonth = run.currentMonth
     syncActorRng(run)
     return { success: true, state: run, phase }
   }
@@ -500,7 +499,7 @@ export function resolveMonth(
         } else {
           run.eventLog.push(monthlyEntry(run, previousStats, prison, inSolitary))
         }
-        run.pauseReason = stopReason(p, before)
+        run.pauseReason = stopReason(p, before, previousStats)
       }
     }
   }
@@ -533,20 +532,16 @@ export function resolveMonth(
   run.currentPhase = 'MONTH_SUMMARY'
   run.lastResolvedMonth = month
   if (run.pending) {
-    if (month % 6 === 0) {
-      run.comparison = structuredClone([run.player, ...run.npcs])
-      run.comparisonMonth = month
-    }
+    run.comparison = structuredClone([run.player, ...run.npcs])
+    run.comparisonMonth = month
     syncActorRng(run)
     run.currentPhase = 'WAITING_FOR_EVENT_CHOICE'
     return { success: true, state: run, phase: 'WAITING_FOR_EVENT_CHOICE' }
   }
 
   const finalPhase = checkEndingStep(run)
-  if (month % 6 === 0 || run.ending) {
-    run.comparison = structuredClone([run.player, ...run.npcs])
-    run.comparisonMonth = month
-  }
+  run.comparison = structuredClone([run.player, ...run.npcs])
+  run.comparisonMonth = month
   // Ensure rngState tracks at least one deterministic step if no random() was consumed
   if (!run.player.rngState) {
     const stepped = nextRNG(migrateRngState(run.player.rng))

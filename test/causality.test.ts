@@ -176,3 +176,24 @@ test('post-release outsideMonth reacts to living mode and relationships scale bl
   const highRisk = purchaseRiskChance('bm_burner_phone', p)
   assert.ok(highRisk > lowRisk, 'Expected hostile guard relationship to raise black market caught risk')
 })
+
+test('stopReason pauses only on threshold crossing, comparison updates every month, and newbie autoSpeed locks 1x in months 1-3', async () => {
+  const { autoSpeed } = await import('../src/entities/game-session/model/engine.ts')
+  const run = spawn('onboarding-1', { ...defaultMeta(), unlockedCountries: ['VN'] }, 'VN')
+  const content = defaultContent()
+  assert.equal(autoSpeed(run, 16, true), 1)
+  assert.equal(autoSpeed(run, 16, false), 16)
+  run.currentMonth = 3
+  assert.equal(autoSpeed(run, 16, true), 16)
+
+  run.currentMonth = 0
+  run.lastResolvedMonth = -1
+  run.player.stats.health = 20 // already below 25 before month 1
+  const res = resolveMonth(run, { type: 'ADVANCE_MONTH', stance: 'LAY_LOW', month: 1 }, content)
+  assert.equal(res.success, true)
+  assert.equal(res.state.comparisonMonth, 1)
+  // Should NOT pause again for health already < 25 if no event fired
+  if (!res.state.pending) {
+    assert.ok(!res.state.pauseReason.includes('dưới 25'))
+  }
+})
