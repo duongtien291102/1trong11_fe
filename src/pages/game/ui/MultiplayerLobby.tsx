@@ -18,6 +18,7 @@ import {
   type MpRoomView,
   type PublicPlayerView,
 } from '../../../entities/game-session'
+import { PrivacyModal, recordMpConsent } from './PrivacyModal'
 
 interface Props {
   initialRoomCode?: string
@@ -51,6 +52,9 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
   const [hostName, setHostName] = useState('')
   const [joinCode, setJoinCode] = useState(initialRoomCode)
   const [joinName, setJoinName] = useState('')
+  const [createConsent, setCreateConsent] = useState(false)
+  const [joinConsent, setJoinConsent] = useState(false)
+  const [showPrivacy, setShowPrivacy] = useState(false)
 
   const [createError, setCreateError] = useState('')
   const [joinError, setJoinError] = useState('')
@@ -171,10 +175,15 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
       setCreateError(nameErr)
       return
     }
+    if (!createConsent) {
+      setCreateError('Vui lòng đồng ý với chính sách sử dụng tên hiển thị trước khi tạo phòng.')
+      return
+    }
 
     setSubmitting(true)
     try {
       const created = await createMpRoom({ hostName: hostName.trim() })
+      recordMpConsent('create_room')
       savePlayerToken(created.room.id, created.me.playerToken)
       saveCurrentMpRoomId(created.room.id)
       const state = await getMpRoom(created.room.id, created.me.playerToken)
@@ -214,10 +223,15 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
       setJoinError(nameErr)
       return
     }
+    if (!joinConsent) {
+      setJoinError('Vui lòng đồng ý với chính sách sử dụng tên hiển thị trước khi vào phòng.')
+      return
+    }
 
     setSubmitting(true)
     try {
       const joined = await joinMpRoom(joinCode.trim(), { playerName: joinName.trim() })
+      recordMpConsent('join_room')
       savePlayerToken(joined.room.id, joined.me.playerToken)
       saveCurrentMpRoomId(joined.room.id)
       const state = await getMpRoom(joined.room.id, joined.me.playerToken)
@@ -302,8 +316,23 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
                   disabled={submitting}
                 />
               </label>
+              <label className="mp-consent">
+                <input
+                  type="checkbox"
+                  checked={createConsent}
+                  onChange={e => setCreateConsent(e.target.checked)}
+                  disabled={submitting}
+                />
+                <span>
+                  Tôi đồng ý để hệ thống dùng <strong>tên hiển thị</strong> này chỉ nhằm định danh trong phòng chơi theo{' '}
+                  <button type="button" className="link-inline-btn" onClick={() => setShowPrivacy(true)}>
+                    Chính sách bảo mật
+                  </button>
+                  .
+                </span>
+              </label>
               {createError && <p className="mp-error" role="alert">{createError}</p>}
-              <button type="submit" className="primary" disabled={submitting}>
+              <button type="submit" className="primary" disabled={submitting || !createConsent}>
                 {submitting ? 'Đang tạo...' : 'Tạo phòng'}
               </button>
             </form>
@@ -336,8 +365,23 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
                   disabled={submitting}
                 />
               </label>
+              <label className="mp-consent">
+                <input
+                  type="checkbox"
+                  checked={joinConsent}
+                  onChange={e => setJoinConsent(e.target.checked)}
+                  disabled={submitting}
+                />
+                <span>
+                  Tôi đồng ý để hệ thống dùng <strong>tên hiển thị</strong> này chỉ nhằm định danh trong phòng chơi theo{' '}
+                  <button type="button" className="link-inline-btn" onClick={() => setShowPrivacy(true)}>
+                    Chính sách bảo mật
+                  </button>
+                  .
+                </span>
+              </label>
               {joinError && <p className="mp-error" role="alert">{joinError}</p>}
-              <button type="submit" disabled={submitting}>
+              <button type="submit" disabled={submitting || !joinConsent}>
                 {submitting ? 'Đang vào...' : 'Vào phòng'}
               </button>
             </form>
@@ -425,6 +469,7 @@ export function MultiplayerLobby({ initialRoomCode = '', onBack, onEnterGame, on
         </section>
       )}
 
+      <PrivacyModal open={showPrivacy} onClose={() => setShowPrivacy(false)} />
     </main>
   )
 }

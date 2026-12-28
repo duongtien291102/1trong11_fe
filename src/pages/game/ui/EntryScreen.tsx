@@ -5,6 +5,7 @@ import { SpeedPicker } from '../../../features/session-playback'
 import { SummaryCard } from '../../../widgets/summary-card'
 import logoImg from '../assets/logo.webp'
 import { InstructionModal } from './InstructionModal'
+import { PrivacyModal } from './PrivacyModal'
 import { SpawnRoulette } from './SpawnRoulette'
 import { WorldMap } from './WorldMap'
 
@@ -47,6 +48,7 @@ export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont
     sentenceTotal: number
   } | null>(null)
   const [showInstructions, setShowInstructions] = useState(false)
+  const [showPrivacy, setShowPrivacy] = useState(false)
   const [viewingRun, setViewingRun] = useState<Run | null>(null)
 
   const activeRun = run && !run.ending ? run : null
@@ -128,6 +130,7 @@ export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont
       <nav className="entry-nav" aria-label="Điều hướng">
         <a className="button" href="#setup">Thiết lập ván ›</a>
         <button type="button" className="button" onClick={() => setShowInstructions(true)}>Hướng dẫn</button>
+        <button type="button" className="button" onClick={() => setShowPrivacy(true)}>Bảo mật</button>
         <div className="language">
           <button type="button" onClick={onFont} aria-pressed={largeFont} aria-label="Tăng cỡ chữ">A+</button>
           <button type="button" onClick={onTheme} aria-label="Đổi giao diện sáng hoặc tối">◐</button>
@@ -248,6 +251,7 @@ export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont
         </div>
       )}
       <InstructionModal open={showInstructions} onClose={() => setShowInstructions(false)} />
+      <PrivacyModal open={showPrivacy} onClose={() => setShowPrivacy(false)} />
       {gateIntent && (
         <div className="modal-backdrop" role="presentation" onKeyDown={handleGateKeyDown}>
           <section
