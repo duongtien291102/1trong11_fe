@@ -27,5 +27,5 @@ button, textarea, input { font: inherit; color: inherit; }
 .game-shell .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 650; }
 @media (max-width: 46rem) { .game-shell button, .game-shell a.button, .speed span { min-height: 2.75rem; } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  *:not(.month-tick-bar), *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

@@ -10,6 +10,26 @@ import { SpawnRoulette } from './SpawnRoulette'
 import { WorldMap } from './WorldMap'
 
 const ADULT_CONSENT_KEY = 'prison_sim_adult_verified_v1'
+export const UI_MODE_KEY = 'prison_sim_ui_mode_v1'
+export type UiMode = 'classic' | 'pixel2d'
+
+function readUiMode(): UiMode {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(UI_MODE_KEY) === 'pixel2d'
+      ? 'pixel2d'
+      : 'classic'
+  } catch {
+    return 'classic'
+  }
+}
+
+function saveUiMode(mode: UiMode) {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(UI_MODE_KEY, mode)
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
 
 function readAdultConsent(): boolean {
   try {
@@ -29,23 +49,27 @@ function saveAdultConsent() {
 
 interface Props {
   onEnter: () => void
+  onEnterPixel2d: () => void
   onMultiplayer: () => void
   onTheme: () => void
   onFont: () => void
   largeFont: boolean
 }
 
-export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont }: Props) {
+export function EntryScreen({ onEnter, onEnterPixel2d, onMultiplayer, onTheme, onFont, largeFont }: Props) {
   const run = useStore(gameSession, s => s.run)
   const history = useStore(gameSession, s => s.history)
   const [adultVerified, setAdultVerified] = useState<boolean>(() => readAdultConsent())
-  const [gateIntent, setGateIntent] = useState<'solo' | 'new' | 'mp' | 'info' | null>(null)
+  const [uiMode, setUiMode] = useState<UiMode>(() => readUiMode())
+  const [gateIntent, setGateIntent] = useState<'solo' | 'pixel2d' | 'new' | 'mp' | 'info' | null>(null)
+  const [show2dConflict, setShow2dConflict] = useState(false)
   const confirmBtnRef = useRef<HTMLButtonElement>(null)
   const [rouletteRun, setRouletteRun] = useState<{
     playerName: string
     countryId: CountryId
     crimeId: string
     sentenceTotal: number
+    targetMode: UiMode
   } | null>(null)
   const [showInstructions, setShowInstructions] = useState(false)
   const [showPrivacy, setShowPrivacy] = useState(false)
@@ -62,11 +86,20 @@ export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [viewingRun])
 
-  function startNewLife() {
+  function selectMode(mode: UiMode) {
+    setUiMode(mode)
+    saveUiMode(mode)
+  }
+
+  function startNewLife(mode: UiMode = 'classic') {
     const state = gameSession.getState()
     if (state.run?.ending) state.nextRun()
     else if (state.run) state.abandonRun()
-    gameSession.getState().start()
+    if (mode === 'pixel2d') {
+      gameSession.getState().start(undefined, 'VN', undefined, { forceCountry: true })
+    } else {
+      gameSession.getState().start()
+    }
     const created = gameSession.getState().run
     if (created) {
       setRouletteRun({
@@ -74,6 +107,7 @@ export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont
         countryId: created.player.countryId,
         crimeId: created.player.crimeId,
         sentenceTotal: created.player.sentenceTotal,
+        targetMode: mode,
       })
     }
   }
@@ -84,17 +118,33 @@ export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont
     }
   }, [gateIntent])
 
+  function proceedPixel2d() {
+    if (activeRun) {
+      if (activeRun.player.countryId === 'VN' && activeRun.player.status === 'IN_PRISON') {
+        onEnterPixel2d()
+        return
+      }
+      setShow2dConflict(true)
+      return
+    }
+    startNewLife('pixel2d')
+  }
+
   function proceedSolo() {
+    if (uiMode === 'pixel2d') {
+      proceedPixel2d()
+      return
+    }
     if (activeRun) {
       onEnter()
       return
     }
-    startNewLife()
+    startNewLife('classic')
   }
 
   function handleStart() {
     if (!adultVerified) {
-      setGateIntent('solo')
+      setGateIntent(uiMode === 'pixel2d' ? 'pixel2d' : 'solo')
       return
     }
     proceedSolo()
@@ -113,7 +163,8 @@ export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont
     setAdultVerified(true)
     const intent = gateIntent
     setGateIntent(null)
-    if (intent === 'new') startNewLife()
+    if (intent === 'new') startNewLife(uiMode)
+    else if (intent === 'pixel2d') proceedPixel2d()
     else if (intent === 'solo') proceedSolo()
     else if (intent === 'mp') onMultiplayer()
   }
@@ -156,11 +207,35 @@ export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont
           </div>
           <section className="setup" id="setup" aria-labelledby="setup-title">
             <h2 id="setup-title">Thiết lập nhập trại</h2>
+            <div className="mode-picker" role="radiogroup" aria-label="Chế độ giao diện">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={uiMode === 'classic'}
+                className={`mode-btn${uiMode === 'classic' ? ' active' : ''}`}
+                onClick={() => selectMode('classic')}
+              >
+                Cổ điển (Văn bản)
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={uiMode === 'pixel2d'}
+                className={`mode-btn${uiMode === 'pixel2d' ? ' active' : ''}`}
+                onClick={() => selectMode('pixel2d')}
+              >
+                Bản đồ 2D Pixel — VN (Beta)
+              </button>
+            </div>
             <div className="speed-row">
               <span className="speed-label">Tốc độ khởi đầu</span>
               <SpeedPicker />
             </div>
-            <p>Quốc gia và tên nhân vật được chọn ngẫu nhiên khi nhập trại. Bạn có thể đổi tốc độ hoặc tạm dừng ngay trong ván.</p>
+            <p>
+              {uiMode === 'pixel2d'
+                ? 'Chế độ 2D Pixel mở riêng cho trại giam Việt Nam (1 tháng = 60 giây hoạt động, dùng chung dữ liệu với Cổ điển).'
+                : 'Quốc gia và tên nhân vật được chọn ngẫu nhiên khi nhập trại. Bạn có thể đổi tốc độ hoặc tạm dừng ngay trong ván.'}
+            </p>
           </section>
         </section>
         <aside className="entry-side">
@@ -231,7 +306,7 @@ export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont
           {activeRun ? 'Tiếp tục ván' : 'Nhập trại (Bắt đầu ván)'}
         </button>
         {activeRun && (
-          <button type="button" className="new-life-btn" onClick={() => adultVerified ? startNewLife() : setGateIntent('new')}>
+          <button type="button" className="new-life-btn" onClick={() => adultVerified ? startNewLife(uiMode) : setGateIntent('new')}>
             Cuộc đời mới
           </button>
         )}
@@ -287,12 +362,53 @@ export function EntryScreen({ onEnter, onMultiplayer, onTheme, onFont, largeFont
           </section>
         </div>
       )}
+      {show2dConflict && activeRun && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setShow2dConflict(false)}>
+          <section className="card adult-gate-modal" role="dialog" aria-modal="true" aria-labelledby="conflict-2d-title" onClick={e => e.stopPropagation()}>
+            <span className="intake-kicker">CHẾ ĐỘ 2D PIXEL — VIỆT NAM</span>
+            <h2 id="conflict-2d-title">Ván hiện tại không chơi được ở chế độ 2D</h2>
+            <p className="adult-gate-body">
+              Ván đang lưu thuộc quốc gia <strong>{country(activeRun.player.countryId).name}</strong>
+              {activeRun.player.status === 'RELEASED' ? ' và đã mãn hạn (hậu phóng thích).' : '.'}
+              {' '}Bản đồ 2D Pixel hiện chỉ hỗ trợ giai đoạn trong trại tại Việt Nam.
+            </p>
+            <div className="mp-actions">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  setShow2dConflict(false)
+                  selectMode('classic')
+                  onEnter()
+                }}
+              >
+                Tiếp tục ở Cổ điển
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShow2dConflict(false)
+                  startNewLife('pixel2d')
+                }}
+              >
+                Bỏ ván và bắt đầu ván VN mới
+              </button>
+              <button type="button" onClick={() => setShow2dConflict(false)}>Quay lại</button>
+            </div>
+          </section>
+        </div>
+      )}
       {rouletteRun && (
         <SpawnRoulette
-          {...rouletteRun}
+          playerName={rouletteRun.playerName}
+          countryId={rouletteRun.countryId}
+          crimeId={rouletteRun.crimeId}
+          sentenceTotal={rouletteRun.sentenceTotal}
           onComplete={() => {
+            const target = rouletteRun.targetMode
             setRouletteRun(null)
-            onEnter()
+            if (target === 'pixel2d') onEnterPixel2d()
+            else onEnter()
           }}
         />
       )}

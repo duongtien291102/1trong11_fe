@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import {
   fetchCatalog,
@@ -10,11 +10,26 @@ import {
   type MpRoomStateResponse,
 } from '../../../entities/game-session'
 import { useSessionClock } from '../../../features/session-playback'
-import { EntryScreen } from './EntryScreen'
+import { EntryScreen, UI_MODE_KEY } from './EntryScreen'
+import { InstructionModal } from './InstructionModal'
 import { MPGameScreen } from './MPGameScreen'
 import { MultiplayerLobby } from './MultiplayerLobby'
 import { SessionScreen } from './SessionScreen'
 import './game.css'
+
+const LazyPixelWorldScreen = lazy(() =>
+  import('./PixelWorldPage').then(mod => ({ default: mod.PixelWorldPage })),
+)
+
+function readSavedUiMode(): 'classic' | 'pixel2d' {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(UI_MODE_KEY) === 'pixel2d'
+      ? 'pixel2d'
+      : 'classic'
+  } catch {
+    return 'classic'
+  }
+}
 
 function readMpInviteFromUrl(): string {
   if (typeof window === 'undefined') return ''
@@ -26,13 +41,25 @@ export function GamePage() {
   const run = useStore(gameSession, s => s.run)
   const [inviteCode] = useState<string>(() => readMpInviteFromUrl())
   const [mpSession, setMpSession] = useState<{ state: MpRoomStateResponse; token: string } | null>(null)
-  const [screen, setScreen] = useState<'entry' | 'session' | 'mp-lobby' | 'mp-game'>(() => {
+  const [screen, setScreen] = useState<'entry' | 'session' | 'pixel2d' | 'mp-lobby' | 'mp-game'>(() => {
     if (readMpInviteFromUrl() || loadCurrentMpRoomId()) return 'mp-lobby'
-    return gameSession.getState().run ? 'session' : 'entry'
+    const currentRun = gameSession.getState().run
+    if (!currentRun) return 'entry'
+    if (
+      !currentRun.ending &&
+      currentRun.player.countryId === 'VN' &&
+      currentRun.player.status === 'IN_PRISON' &&
+      readSavedUiMode() === 'pixel2d'
+    ) {
+      return 'pixel2d'
+    }
+    return 'session'
   })
   const [dark, setDark] = useState(true)
   const [largeFont, setLargeFont] = useState(false)
   const [apiState, setApiState] = useState<'loading' | 'ready' | 'offline'>('loading')
+  const [globalToast, setGlobalToast] = useState('')
+  const [showInstructions, setShowInstructions] = useState(false)
   const toggleTheme = () => setDark(value => !value)
   const toggleFont = () => setLargeFont(value => !value)
 
@@ -75,8 +102,9 @@ export function GamePage() {
   useEffect(() => {
     window.history.replaceState({ screen }, '')
     function onPopState(event: PopStateEvent) {
-      const target = (event.state as { screen?: string } | null)?.screen === 'session' ? 'session' : 'entry'
-      if (target === 'session' && !gameSession.getState().run) {
+      const stateScreen = (event.state as { screen?: string } | null)?.screen
+      const target = stateScreen === 'pixel2d' ? 'pixel2d' : stateScreen === 'session' ? 'session' : 'entry'
+      if ((target === 'session' || target === 'pixel2d') && !gameSession.getState().run) {
         setScreen('entry')
         return
       }
@@ -88,20 +116,29 @@ export function GamePage() {
   }, [])
 
   useEffect(() => {
-    if (!run && screen === 'session') setScreen('entry')
+    if (!run && (screen === 'session' || screen === 'pixel2d')) setScreen('entry')
   }, [run, screen])
 
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [screen])
 
-  function navigateScreen(next: 'entry' | 'session') {
+  function navigateScreen(next: 'entry' | 'session' | 'pixel2d') {
     if (next !== screen) {
       window.history.pushState({ screen: next }, '')
       setScreen(next)
     }
   }
   function enter() {
+    setGlobalToast('')
+    navigateScreen('session')
+  }
+  function enterPixel2d() {
+    setGlobalToast('')
+    navigateScreen('pixel2d')
+  }
+  function exitPixel2dToClassic(toastMessage?: string) {
+    if (toastMessage) setGlobalToast(toastMessage)
     navigateScreen('session')
   }
   function restartToMenu() {
@@ -115,6 +152,12 @@ export function GamePage() {
         <div className="api-banner" role="status">
           <span>Không kết nối được máy chủ dữ liệu (BE). Đang dùng bộ dữ liệu dự phòng cục bộ.</span>
           <button type="button" onClick={() => syncCatalog()}>Thử lại</button>
+        </div>
+      )}
+      {globalToast && (
+        <div className="api-banner" role="status">
+          <span>{globalToast}</span>
+          <button type="button" onClick={() => setGlobalToast('')}>Đóng</button>
         </div>
       )}
       {screen === 'mp-game' && mpSession ? (
@@ -145,14 +188,27 @@ export function GamePage() {
       ) : screen === 'entry' || !run ? (
         <EntryScreen
           onEnter={enter}
+          onEnterPixel2d={enterPixel2d}
           onMultiplayer={() => setScreen('mp-lobby')}
           onTheme={toggleTheme}
           onFont={toggleFont}
           largeFont={largeFont}
         />
+      ) : screen === 'pixel2d' ? (
+        <Suspense fallback={<main className="entry"><p>Đang tải bản đồ 2D Pixel…</p></main>}>
+          <LazyPixelWorldScreen
+            onRestart={restartToMenu}
+            onExitToClassic={exitPixel2dToClassic}
+            onOpenInstructions={() => setShowInstructions(true)}
+            onTheme={toggleTheme}
+            onFont={toggleFont}
+            largeFont={largeFont}
+          />
+        </Suspense>
       ) : (
         <SessionScreen onRestart={restartToMenu} onTheme={toggleTheme} onFont={toggleFont} largeFont={largeFont} />
       )}
+      <InstructionModal open={showInstructions} onClose={() => setShowInstructions(false)} />
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla'
-import type { ActorRelationships, AutoCanteenSettings, CountryId, Meta, Purchase, ReflectionMilestone, Run, Stance, Stats } from './types.ts'
+import type { ActorRelationships, AutoCanteenSettings, CountryId, Meta, Purchase, ReflectionMilestone, Run, Stance, Stats, World2DState } from './types.ts'
 import { advance, autoSpeed, buy, choose } from './engine.ts'
 import { clamp, defaultAutoCanteen } from './rules.ts'
 import { defaultMeta, formatCastText, spawn } from './spawn.ts'
@@ -13,6 +13,7 @@ import { country, crime, eventById } from './catalog.ts'
 
 export const speeds = [1, 2, 4, 16] as const
 export type Speed = (typeof speeds)[number]
+export type ClockOwner = 'classic' | 'pixel2d'
 export const baseMonthMs = 5000
 const fastEventsKey = 'prison_sim_fast_events_v1'
 
@@ -42,13 +43,15 @@ function readFastEvents(storage?: Storage): boolean {
 }
 
 interface GameSession {
-  month:number; status:'ready'|'running'|'paused'; speed:Speed; run:Run|null; history:Run[]; meta:Meta; error:string
+  month:number; status:'ready'|'running'|'paused'; speed:Speed; clockOwner:ClockOwner; run:Run|null; history:Run[]; meta:Meta; error:string
   lastOutcome: LastChoiceOutcome | null
   fastEvents: boolean
   onboardingSeen: boolean
   continueFromRoom: (state: MpRoomStateResponse) => void
-  start:(name?:string,requested?:CountryId,seed?:string) => void
-  nextRun:() => void; abandonRun:() => void; play:() => void; pause:() => void; advanceMonth:() => void; setSpeed:(s:Speed) => void
+  start:(name?:string,requested?:CountryId,seed?:string,options?:{forceCountry?:boolean}) => void
+  nextRun:() => void; abandonRun:() => void; play:() => void; pause:() => void; advanceMonth:() => void; stepMonth:(stance:Stance) => void; setSpeed:(s:Speed) => void
+  setClockOwner:(owner:ClockOwner) => void
+  syncWorld2D:(world2d:World2DState) => void
   setStance:(s:Stance) => void; buy:(action:Purchase) => void; choose:(id:string,index:number,month:number) => void
   dismissOutcome: () => void
   setFastEvents: (enabled: boolean) => void
@@ -80,19 +83,19 @@ export function createGameSession(storage?: Storage) {
       if (action(run) === false) return
       const hasStop = Boolean(run.pauseReason || run.pending || run.pendingReflection || run.ending)
       const nextStatus = mode === 'pause' ? 'paused'
-        : mode === 'resume' ? (hasStop ? 'paused' : 'running')
+        : mode === 'resume' ? (hasStop || state.clockOwner !== 'classic' ? 'paused' : 'running')
         : (mode === 'tick' && hasStop) ? 'paused' : state.status
       const history = run.ending ? upsertHistory(state.history, run) : state.history
       const newbie = Boolean(!run.meta.hasCompletedRun && history.length === 0)
       set({run,history,month:run.currentMonth,meta:run.meta,speed:autoSpeed(run,state.speed,newbie),status:nextStatus})
     }
-    return {run:initial.run,history:initialHistory,month:initial.run?.currentMonth ?? 0,meta:initial.meta,status:initial.run ? 'paused' : 'ready',speed:initial.speed,error:initial.error,
+    return {run:initial.run,history:initialHistory,month:initial.run?.currentMonth ?? 0,meta:initial.meta,status:initial.run ? 'paused' : 'ready',speed:initial.speed,clockOwner:'classic',error:initial.error,
       lastOutcome: null,
       fastEvents: readFastEvents(storage),
       onboardingSeen: false,
-      start(name,requested,seed) {
+      start(name,requested,seed,options) {
         if (get().run) return
-        const run = spawn(seed ?? crypto.randomUUID(),get().meta,requested,name)
+        const run = spawn(seed ?? crypto.randomUUID(),get().meta,requested,name,options)
         const savedAuto = loadAutoCanteenPref(storage)
         if (savedAuto) run.settings.autoCanteen = { ...defaultAutoCanteen(), ...savedAuto }
         set({run,month:0,status:'paused',meta:run.meta,lastOutcome:null,onboardingSeen:false})
@@ -158,8 +161,24 @@ export function createGameSession(storage?: Storage) {
         set({run:{...run,pauseReason:''},status:'running',speed:autoSpeed(run,get().speed,isNewbie())})
       },
       pause() { if (get().status === 'running') update(r => {r.pauseReason='Bạn đã tạm dừng.'},'pause') },
-      advanceMonth() { if (get().status === 'running') update(advance,'tick') },
+      advanceMonth() { if (get().status === 'running' && get().clockOwner === 'classic') update(advance,'tick') },
+      stepMonth(stance) {
+        update(r => {
+          if (r.ending || r.pending || r.pendingReflection) return false
+          if (r.player.flags.solitaryMonths === 0) r.currentStance = stance
+          advance(r)
+        }, 'pause')
+      },
       setSpeed(speed) { set({speed:get().run ? autoSpeed(get().run!,speed,isNewbie()) : speed}) },
+      setClockOwner(owner) {
+        if (owner === 'pixel2d' && get().status === 'running') set({ clockOwner: owner, status: 'paused' })
+        else set({ clockOwner: owner })
+      },
+      syncWorld2D(world2d) {
+        const state = get()
+        if (!state.run) return
+        set({ run: { ...state.run, world2d } })
+      },
       setStance(stance) { update(r => {
         if (r.ending || (r.player.status !== 'IN_PRISON' && r.player.status !== 'RELEASED') || r.player.flags.solitaryMonths > 0) return false
         r.currentStance = stance
@@ -215,7 +234,8 @@ export function createGameSession(storage?: Storage) {
         set({ lastOutcome: null })
         const r = get().run
         if (r && !r.ending && !r.pending && !r.pendingReflection && (!r.pauseReason || r.pauseReason === 'Bạn đã tạm dừng.')) {
-          set({ run: { ...r, pauseReason: '' }, status: 'running', speed: autoSpeed(r, get().speed, isNewbie()) })
+          const nextStatus = get().clockOwner === 'classic' ? 'running' : 'paused'
+          set({ run: { ...r, pauseReason: '' }, status: nextStatus, speed: autoSpeed(r, get().speed, isNewbie()) })
         }
       },
       setFastEvents(enabled) {

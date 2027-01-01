@@ -23,6 +23,9 @@
 .figures span, .setup p, .rhythm p { font-size: .84rem; color: var(--muted); }
 .setup { margin-top: 1.5rem; scroll-margin: 1rem; }
 .setup h2 { font: 600 .77rem var(--mono); color: var(--teal); margin: 0 0 .6rem; }
+.mode-picker { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .75rem; }
+.mode-btn { font-size: .84rem; padding: .42rem .75rem; min-height: 2.35rem; }
+.mode-btn.active { background: var(--teal); color: var(--on-teal); border-color: var(--teal); font-weight: 650; }
 .setup p { margin: .55rem 0 0; }
 .entry-side { min-width: 0; }
 .world-map { margin: 0 0 1rem; }

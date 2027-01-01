@@ -73,6 +73,16 @@ export function InstructionModal({ open, onClose }: Props) {
               <li><strong>Tái hòa nhập:</strong> Sau khi hết án tù, bạn cần vượt qua <strong>36 tháng hậu mãn hạn</strong> để đạt kết cục <em>Hoàn lương</em> (ngoài ra còn các kết cục khác nếu bạn không muốn Hoàn lương: <em>Được minh oan, Ông trùm trong song sắt, Kẻ đào tẩu, Tái phạm, Qua đời</em>).</li>
             </ul>
           </section>
+
+          <section className="instruction-block">
+            <h3>5. Chế độ Bản đồ 2D Pixel — Trại giam Việt Nam (Beta)</h3>
+            <ul>
+              <li><strong>Điều khiển:</strong> Di chuyển bằng <code>WASD</code> / mũi tên hoặc click vào bản đồ / bản đồ nhỏ (A* 8 hướng). Bấm <code>E</code> (hoặc chạm NPC / đồ vật) để nói chuyện, đọc bảng tin nội quy, giường buồng hoặc song sắt biệt giam; bấm <code>M</code> mở bản đồ tổng; bấm <code>Space</code> để bắt đầu hoặc dừng hoạt động của khu vực; nút <strong>🔊 Âm / 🔇 Tắt</strong> bật/tắt âm thanh nền theo khu vực.</li>
+              <li><strong>9 khu vực &amp; Sương mù (Fog of War):</strong> Bản đồ mở sẵn Buồng giam A và phần Tây Sân chung; các khu khác (Nhà quản giáo, Thăm gặp, Thư viện, Xưởng, Căng-tin, Bệnh xá, Biệt giam) mở dần khi đi qua. Thanh bên phải gồm Minimap, tab <strong>Chỉ số</strong> (5 thanh chỉ số, hồ sơ, quan hệ, huy hiệu 2D), <strong>Nhật ký</strong> (sự kiện, dữ liệu thực tế, ghi chú nhanh) và <strong>Khu vực</strong> (<strong>Fast Travel</strong> + đối chiếu 3 NPC quốc gia khác). Trên màn hình nhỏ có nút <strong>Di chuyển nhanh</strong> mở danh sách chọn khu.</li>
+              <li><strong>Đồng hồ 1 tháng = 60 giây &amp; 4 hoạt động ngắn:</strong> Đồng hồ <strong>tự trôi</strong> ở tốc độ <code>1×</code> (có nút <code>Pause / 1× / 2× / 4×</code> và <strong>Qua tháng</strong>; tự dừng khi mở hộp thoại hoặc ẩn tab). Thời gian tự trôi <strong>không</strong> cộng stance — chỉ 4 hoạt động tương tác ngắn (<code>+20s</code>/lượt: canh nhịp ở Xưởng, ghép 3 cặp tư liệu ở Thư viện, chọn chủ đề trò chuyện, hoặc nghỉ ngơi/viết đơn) quyết định <strong>Stance chính tháng này</strong> (nếu không làm gì mặc định <em>Nằm im giữ mình</em>). Khi đi mở sương mù sẽ thấy các đốm sáng <strong>Discovery Spots</strong> chứa tư liệu/tin đồn.</li>
+              <li><strong>Biệt giam &amp; Mãn hạn:</strong> Khi bị biệt giam, cửa khu Biệt giam khóa lại — bạn vẫn có thể chọn <em>Viết đơn khiếu nại / Giữ bình tĩnh</em>, bấm <strong>Gọi luật sư</strong>, hoặc <strong>Nghe gọi sự kiện</strong> nếu có biến cố đang chờ. Khi mãn hạn (<code>RELEASED</code>), game tự chuyển phần hậu phóng thích về chế độ Cổ điển.</li>
+            </ul>
+          </section>
         </div>
 
         <footer className="instruction-actions">

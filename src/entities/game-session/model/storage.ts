@@ -107,6 +107,21 @@ const autoCanteenSchema = z.object({
   countrySpecialty1: z.boolean().optional(),
   countrySpecialty2: z.boolean().optional(),
 })
+const world2dSchema = z.object({
+  mapId: z.literal('VN_PRISON_V1'),
+  tx: z.number().finite(),
+  ty: z.number().finite(),
+  elapsedSec: z.number().min(0).max(60),
+  stanceSec: z.object({
+    HARD_LABOR: z.number().min(0),
+    TRAIN_STUDY: z.number().min(0),
+    SOCIALIZE: z.number().min(0),
+    LAY_LOW: z.number().min(0),
+  }),
+  exploredMaskB64: z.string(),
+  seenZoneToasts: z.array(z.enum(['WARD_NORTH', 'VISITATION', 'LIBRARY', 'CELL_BLOCK', 'COURTYARD', 'WORKSHOP', 'SOLITARY', 'CANTEEN', 'INFIRMARY_ALLEY'])).optional(),
+  collectedSpotIds: z.array(z.string()).optional(),
+})
 const runSchema = z.object({
   version:z.literal('2.4'),seed:z.string(),meta:metaSchema,settings:z.object({showRealWorldFacts:z.boolean(),autoCanteen:autoCanteenSchema.optional()}),
   player:actorWithRng,npcs:z.array(actorWithRng).length(3),currentMonth:integer,currentStance:z.enum(['HARD_LABOR','TRAIN_STUDY','SOCIALIZE','LAY_LOW']),
@@ -125,6 +140,7 @@ const runSchema = z.object({
   completedReflections:z.array(reflectionMilestone).optional(),
   finalReflection:z.string().max(200).optional(),
   quarterStart:stats.optional(),
+  world2d:world2dSchema.optional(),
   eventLog:z.array(entry),microEventLog:z.array(entry),pauseReason:z.string(),
 })
 const legacyActor = z.object({

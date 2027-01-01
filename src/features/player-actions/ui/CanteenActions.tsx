@@ -29,11 +29,21 @@ function disabledReason(p: Actor, action: Purchase, month: number, pending: stri
   return ''
 }
 
-export function CanteenActions() {
+interface Props {
+  initialTab?: PurchaseCategory
+  onlyAction?: Purchase
+  allowedCategories?: PurchaseCategory[]
+}
+
+export function CanteenActions({ initialTab, onlyAction, allowedCategories }: Props = {}) {
   const run = useStore(gameSession, s => s.run)
   const auto = run?.settings.autoCanteen ?? defaultAutoCanteen()
   const [thresholdInput, setThresholdInput] = useState(String(auto.medicineBelow))
-  const [activeTab, setActiveTab] = useState<PurchaseCategory>('canteen')
+  const [activeTab, setActiveTab] = useState<PurchaseCategory>(initialTab ?? 'canteen')
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab)
+  }, [initialTab])
 
   useEffect(() => {
     setThresholdInput(String(auto.medicineBelow))
@@ -43,9 +53,20 @@ export function CanteenActions() {
   const p = run.player
   const spentThisMonth = p.spentMonth === run.currentMonth
   const updateAuto = gameSession.getState().setAutoCanteen
-  const visibleCategories: PurchaseCategory[] = p.flags.hasInmateContact ? categories : ['canteen', 'black_market']
-  const effectiveTab: PurchaseCategory = visibleCategories.includes(activeTab) ? activeTab : 'canteen'
-  const availablePurchases = purchasesForCountry(p.countryId, effectiveTab)
+  const visibleCategories: PurchaseCategory[] = allowedCategories
+    ? allowedCategories
+    : (p.flags.hasInmateContact ? categories : ['canteen', 'black_market'])
+  const isCategoryLocked = (cat: PurchaseCategory) => Boolean(allowedCategories) && cat === 'inmate' && !p.flags.hasInmateContact
+  const enabledCategories = visibleCategories.filter(cat => !isCategoryLocked(cat))
+  const effectiveTab: PurchaseCategory = enabledCategories.includes(activeTab) ? activeTab : (enabledCategories[0] ?? 'canteen')
+  const heading = onlyAction
+    ? purchases[onlyAction].name
+    : allowedCategories && allowedCategories.length === 1 && allowedCategories[0] === 'canteen'
+      ? 'Căng-tin'
+      : allowedCategories && !allowedCategories.includes('canteen')
+        ? 'Bạn tù & Chợ đen'
+        : 'Chi tiêu chủ động'
+  const availablePurchases = onlyAction ? [onlyAction] : purchasesForCountry(p.countryId, effectiveTab)
   const [spec1Id, spec2Id] = countrySpecialtyPurchases(p.countryId)
   const spec1 = purchases[spec1Id]
   const spec2 = purchases[spec2Id]
@@ -53,23 +74,30 @@ export function CanteenActions() {
   return (
     <section className="card action-panel" aria-labelledby="canteen-heading">
       <header className="panel-head">
-        <h2 id="canteen-heading">Chi tiêu chủ động</h2>
+        <h2 id="canteen-heading">{heading}</h2>
         <span className="panel-tag">{spentThisMonth ? 'Đã dùng tháng này' : 'Tối đa 1 lần/tháng'}</span>
       </header>
-      <div className="canteen-tabs" role="tablist" aria-label="Nguồn chi tiêu trong trại">
-        {visibleCategories.map(cat => (
-          <button
-            key={cat}
-            type="button"
-            role="tab"
-            aria-selected={effectiveTab === cat}
-            className={`canteen-tab${effectiveTab === cat ? ' active' : ''}`}
-            onClick={() => setActiveTab(cat)}
-          >
-            {purchaseCategoryLabels[cat]}
-          </button>
-        ))}
-      </div>
+      {!onlyAction && (
+        <div className="canteen-tabs" role="tablist" aria-label="Nguồn chi tiêu trong trại">
+          {visibleCategories.map(cat => {
+            const locked = isCategoryLocked(cat)
+            return (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                disabled={locked}
+                title={locked ? 'Mở khóa khi Uy tín ≥ 45 hoặc có nhãn Bạn tù tin cậy' : undefined}
+                aria-selected={effectiveTab === cat}
+                className={`canteen-tab${effectiveTab === cat ? ' active' : ''}`}
+                onClick={() => setActiveTab(cat)}
+              >
+                {purchaseCategoryLabels[cat]}
+              </button>
+            )
+          })}
+        </div>
+      )}
       <div className="canteen-grid" role="tabpanel">
         {availablePurchases.map(action => {
           const item = purchases[action]
@@ -99,7 +127,8 @@ export function CanteenActions() {
         })}
       </div>
 
-      <div className="auto-canteen">
+      {!onlyAction && (!allowedCategories || allowedCategories.includes('canteen')) && (
+        <div className="auto-canteen">
         <div className="auto-canteen-head">
           <label className="auto-canteen-toggle">
             <input
@@ -213,6 +242,7 @@ export function CanteenActions() {
           </label>
         </fieldset>
       </div>
+      )}
     </section>
   )
 }
