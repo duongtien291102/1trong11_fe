@@ -163,7 +163,7 @@ export interface AutoCanteenSettings {
   countrySpecialty2?: boolean
 }
 export interface World2DState {
-  mapId: 'VN_PRISON_V1'
+  mapId: 'VN_PRISON_V1' | 'VN_PRISON_V2'
   tx: number
   ty: number
   elapsedSec: number

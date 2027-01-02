@@ -104,8 +104,13 @@ export function GamePage() {
     function onPopState(event: PopStateEvent) {
       const stateScreen = (event.state as { screen?: string } | null)?.screen
       const target = stateScreen === 'pixel2d' ? 'pixel2d' : stateScreen === 'session' ? 'session' : 'entry'
-      if ((target === 'session' || target === 'pixel2d') && !gameSession.getState().run) {
+      const currentRun = gameSession.getState().run
+      if ((target === 'session' || target === 'pixel2d') && !currentRun) {
         setScreen('entry')
+        return
+      }
+      if (target === 'pixel2d' && currentRun && (currentRun.ending || currentRun.player.countryId !== 'VN' || currentRun.player.status !== 'IN_PRISON')) {
+        setScreen('session')
         return
       }
       if (target === 'entry') gameSession.getState().pause()
@@ -137,9 +142,28 @@ export function GamePage() {
     setGlobalToast('')
     navigateScreen('pixel2d')
   }
-  function exitPixel2dToClassic(toastMessage?: string) {
+  function exitPixel2dToClassic(toastMessage?: string, persistClassic = false) {
+    if (persistClassic) {
+      try {
+        if (typeof window !== 'undefined') window.localStorage.setItem(UI_MODE_KEY, 'classic')
+      } catch {
+        // Ignore storage quota/privacy mode errors
+      }
+    }
     if (toastMessage) setGlobalToast(toastMessage)
     navigateScreen('session')
+  }
+  function switchClassicToPixel2d() {
+    const currentRun = gameSession.getState().run
+    if (!currentRun || currentRun.ending || currentRun.player.countryId !== 'VN' || currentRun.player.status !== 'IN_PRISON') return
+    gameSession.getState().pause()
+    try {
+      if (typeof window !== 'undefined') window.localStorage.setItem(UI_MODE_KEY, 'pixel2d')
+    } catch {
+      // Ignore storage quota/privacy mode errors
+    }
+    setGlobalToast('')
+    navigateScreen('pixel2d')
   }
   function restartToMenu() {
     gameSession.getState().pause()
@@ -200,13 +224,20 @@ export function GamePage() {
             onRestart={restartToMenu}
             onExitToClassic={exitPixel2dToClassic}
             onOpenInstructions={() => setShowInstructions(true)}
+            instructionsOpen={showInstructions}
             onTheme={toggleTheme}
             onFont={toggleFont}
             largeFont={largeFont}
           />
         </Suspense>
       ) : (
-        <SessionScreen onRestart={restartToMenu} onTheme={toggleTheme} onFont={toggleFont} largeFont={largeFont} />
+        <SessionScreen
+          onRestart={restartToMenu}
+          onSwitchToPixel2d={switchClassicToPixel2d}
+          onTheme={toggleTheme}
+          onFont={toggleFont}
+          largeFont={largeFont}
+        />
       )}
       <InstructionModal open={showInstructions} onClose={() => setShowInstructions(false)} />
     </div>

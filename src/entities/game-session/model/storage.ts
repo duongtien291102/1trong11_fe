@@ -108,7 +108,7 @@ const autoCanteenSchema = z.object({
   countrySpecialty2: z.boolean().optional(),
 })
 const world2dSchema = z.object({
-  mapId: z.literal('VN_PRISON_V1'),
+  mapId: z.enum(['VN_PRISON_V1', 'VN_PRISON_V2']),
   tx: z.number().finite(),
   ty: z.number().finite(),
   elapsedSec: z.number().min(0).max(60),

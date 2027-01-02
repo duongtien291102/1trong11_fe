@@ -92,15 +92,15 @@ export function getNpcRelationshipBadge(npcId: NpcId, relationships?: ActorRelat
 interface Anchor { id: Exclude<NpcId, 'visitor'>; morning: { tx: number; ty: number; zone: ZoneId }; afternoon: { tx: number; ty: number; zone: ZoneId }; decorative?: boolean }
 
 const ROSTER: readonly Anchor[] = [
-  { id: 'cellmate', morning: { tx: 20, ty: 17, zone: 'COURTYARD' }, afternoon: { tx: 11, ty: 18, zone: 'CELL_BLOCK' } },
-  { id: 'cellBoss', morning: { tx: 25, ty: 19, zone: 'COURTYARD' }, afternoon: { tx: 40, ty: 30, zone: 'INFIRMARY_ALLEY' } },
-  { id: 'guard', morning: { tx: 8, ty: 6, zone: 'WARD_NORTH' }, afternoon: { tx: 23, ty: 13, zone: 'COURTYARD' } },
-  { id: 'foreman', morning: { tx: 38, ty: 17, zone: 'WORKSHOP' }, afternoon: { tx: 38, ty: 17, zone: 'WORKSHOP' } },
-  { id: 'instructor', morning: { tx: 38, ty: 6, zone: 'LIBRARY' }, afternoon: { tx: 38, ty: 6, zone: 'LIBRARY' } },
-  { id: 'canteen_staff', morning: { tx: 21, ty: 29, zone: 'CANTEEN' }, afternoon: { tx: 21, ty: 29, zone: 'CANTEEN' } },
-  { id: 'medic', morning: { tx: 36, ty: 29, zone: 'INFIRMARY_ALLEY' }, afternoon: { tx: 36, ty: 29, zone: 'INFIRMARY_ALLEY' } },
-  { id: 'visitation_guard', morning: { tx: 20, ty: 5, zone: 'VISITATION' }, afternoon: { tx: 20, ty: 5, zone: 'VISITATION' }, decorative: true },
-  { id: 'waiting_inmate', morning: { tx: 27, ty: 8, zone: 'VISITATION' }, afternoon: { tx: 27, ty: 8, zone: 'VISITATION' }, decorative: true },
+  { id: 'cellmate', morning: { tx: 23, ty: 20, zone: 'COURTYARD' }, afternoon: { tx: 13, ty: 21, zone: 'CELL_BLOCK' } },
+  { id: 'cellBoss', morning: { tx: 33, ty: 22, zone: 'COURTYARD' }, afternoon: { tx: 46, ty: 36, zone: 'INFIRMARY_ALLEY' } },
+  { id: 'guard', morning: { tx: 10, ty: 8, zone: 'WARD_NORTH' }, afternoon: { tx: 29, ty: 14, zone: 'COURTYARD' } },
+  { id: 'foreman', morning: { tx: 48, ty: 21, zone: 'WORKSHOP' }, afternoon: { tx: 48, ty: 21, zone: 'WORKSHOP' } },
+  { id: 'instructor', morning: { tx: 48, ty: 8, zone: 'LIBRARY' }, afternoon: { tx: 48, ty: 8, zone: 'LIBRARY' } },
+  { id: 'canteen_staff', morning: { tx: 26, ty: 35, zone: 'CANTEEN' }, afternoon: { tx: 26, ty: 35, zone: 'CANTEEN' } },
+  { id: 'medic', morning: { tx: 46, ty: 35, zone: 'INFIRMARY_ALLEY' }, afternoon: { tx: 46, ty: 35, zone: 'INFIRMARY_ALLEY' } },
+  { id: 'visitation_guard', morning: { tx: 25, ty: 7, zone: 'VISITATION' }, afternoon: { tx: 25, ty: 7, zone: 'VISITATION' }, decorative: true },
+  { id: 'waiting_inmate', morning: { tx: 33, ty: 9, zone: 'VISITATION' }, afternoon: { tx: 33, ty: 9, zone: 'VISITATION' }, decorative: true },
 ]
 
 export function getNpcPositionForShift(npcId: Exclude<NpcId, 'visitor'>, elapsedSec: number) {
@@ -144,7 +144,7 @@ export function getNpcRoster(
   if (pendingNpc === 'visitor') {
     const pos = inSolitary
       ? { tx: SOLITARY_EVENT_STAND.tx, ty: SOLITARY_EVENT_STAND.ty, zone: 'SOLITARY' as ZoneId }
-      : { tx: 23, ty: 5, zone: 'VISITATION' as ZoneId }
+      : { tx: 29, ty: 7, zone: 'VISITATION' as ZoneId }
     list.push({ id: 'visitor', name: getNpcDisplayName('visitor', run.player.cast), ...pos, walking: false, hasPending: true, pendingPriority: pendingEvent?.priority })
   }
   return list

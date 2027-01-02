@@ -4,9 +4,9 @@ export const FOG_UNEXPLORED = 0
 export const FOG_EXPLORED = 1
 export const FOG_VISIBLE = 2
 export const VISION_RADIUS = 6
-export const FOG_TILE_COUNT = MAP_WIDTH * MAP_HEIGHT // 1728
-export const FOG_BYTE_LENGTH = FOG_TILE_COUNT / 8 // 216
-export const FOG_B64_LENGTH = 288
+export const FOG_TILE_COUNT = MAP_WIDTH * MAP_HEIGHT // 2640
+export const FOG_BYTE_LENGTH = FOG_TILE_COUNT / 8 // 330
+export const FOG_B64_LENGTH = 440
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 const B64_IDX = new Int8Array(128).fill(-1)
@@ -14,9 +14,10 @@ for (let i = 0; i < B64.length; i++) B64_IDX[B64.charCodeAt(i)] = i
 
 export function createInitialFog(centerTx = PLAYER_SPAWN.tx, centerTy = PLAYER_SPAWN.ty): Uint8Array {
   const fog = new Uint8Array(FOG_TILE_COUNT)
-  for (let y = 12; y <= 24; y++) {
-    for (let x = 2; x <= 22; x++) {
-      if (x === 16 && y !== 17 && y !== 18) continue
+  // Reveal CELL_BLOCK interior, its doorway, and the front courtyard edge.
+  for (let y = 16; y <= 27; y++) {
+    for (let x = 4; x <= 23; x++) {
+      if (x === 17 && y !== 21 && y !== 22) continue
       fog[tileIndex(x, y)] = FOG_EXPLORED
     }
   }

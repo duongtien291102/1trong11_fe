@@ -42,7 +42,7 @@ test('compactRemoteSave drops world2d fallback if payload remains > 58KB after c
   const session = createGameSession(memoryStorage())
   session.getState().start('An', 'VN', 'seed-p4-compact', { forceCountry: true })
   session.getState().syncWorld2D({
-    mapId: 'VN_PRISON_V1',
+    mapId: 'VN_PRISON_V2',
     tx: 8.5, ty: 18.5, elapsedSec: 10,
     stanceSec: { HARD_LABOR: 0, TRAIN_STUDY: 0, SOCIALIZE: 0, LAY_LOW: 10 },
     exploredMaskB64: encodeExploredMaskB64(createInitialFog(8, 18)),
@@ -65,7 +65,7 @@ test('first-entry zone toasts fire once per zone and persist across restore via 
   session.getState().start('Kiên', 'VN', 'seed-p4-toast', { forceCountry: true })
   session.getState().setClockOwner('pixel2d')
   const ctrl = new PixelWorldController({ store: session, storage })
-  updateFogVisibility(ctrl.fog, 23, 18) // unlock COURTYARD anchor
+  updateFogVisibility(ctrl.fog, 29, 21) // unlock COURTYARD anchor
 
   // First travel into COURTYARD fires toast and records seenZoneToasts
   assert.equal(ctrl.fastTravelToZone('COURTYARD'), true)

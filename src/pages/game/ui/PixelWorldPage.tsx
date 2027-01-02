@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { useStore } from 'zustand'
 import {
   archetypeLabels, crime, factFor, formatFunds, gameSession, getDominantArchetype,
@@ -19,8 +19,9 @@ import { SummaryCard } from '../../../widgets/summary-card'
 
 interface Props {
   onRestart: () => void
-  onExitToClassic: (toastMessage?: string) => void
+  onExitToClassic: (toastMessage?: string, persistClassic?: boolean) => void
   onOpenInstructions: () => void
+  instructionsOpen?: boolean
   onTheme: () => void
   onFont: () => void
   largeFont: boolean
@@ -31,7 +32,7 @@ const STAT_BAR_VARS: Record<'health' | 'sanity' | 'rehab' | 'respect', string> =
   health: 'var(--stat-health)', sanity: 'var(--stat-sanity)', rehab: 'var(--stat-rehab)', respect: 'var(--stat-respect)',
 }
 
-export function PixelWorldPage({ onRestart, onExitToClassic, onOpenInstructions, onTheme, onFont, largeFont }: Props) {
+export function PixelWorldPage({ onRestart, onExitToClassic, onOpenInstructions, instructionsOpen = false, onTheme, onFont, largeFont }: Props) {
   const run = useStore(gameSession, s => s.run)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const minimapRef = useRef<HTMLCanvasElement>(null)
@@ -84,28 +85,35 @@ export function PixelWorldPage({ onRestart, onExitToClassic, onOpenInstructions,
       audio.setPaused(document.hidden)
     }
     const onPageHide = () => controller.flushWorld2D()
+    const onFirstGesture = () => audio.unlock()
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pointerdown', onFirstGesture, { once: true })
+    window.addEventListener('keydown', onFirstGesture, { once: true })
 
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      if (controller.getHudSnapshot().activitySession) return
+      const snap = controller.getHudSnapshot()
+      if (snap.activitySession) return
       const key = e.key.toLowerCase()
+      if (key === 'escape') {
+        if (snap.dialogueNpcId || snap.propDialogue) controller.closeDialogue()
+        else if (snap.canteenOpen) controller.closeCanteen()
+        else if (snap.fullMapOpen) controller.setFullMapOpen(false)
+        else { setShowFtSheet(false); setShowCompare(false) }
+        return
+      }
+      if (key === 'm' && snap.fullMapOpen) { controller.setFullMapOpen(false); return }
+      if (snap.isBlockedByModal) return
       if (key === 'w' || key === 'arrowup') { controller.setKeys({ up: true }); e.preventDefault() }
       else if (key === 's' || key === 'arrowdown') { controller.setKeys({ down: true }); e.preventDefault() }
       else if (key === 'a' || key === 'arrowleft') { controller.setKeys({ left: true }); e.preventDefault() }
       else if (key === 'd' || key === 'arrowright') { controller.setKeys({ right: true }); e.preventDefault() }
       else if (key === 'e') controller.interactNearest()
       else if (key === 'm') controller.toggleFullMap()
-      else if (key === ' ' && !controller.getHudSnapshot().isBlockedByModal) { e.preventDefault(); controller.toggleZonePrimaryActivity() }
-      else if (key === 'escape') {
-        const snap = controller.getHudSnapshot()
-        if (snap.dialogueNpcId || snap.propDialogue) controller.closeDialogue()
-        else if (snap.canteenOpen) controller.closeCanteen()
-        else if (snap.fullMapOpen) controller.setFullMapOpen(false)
-        else { setShowFtSheet(false); setShowCompare(false) }
-      }
+      else if (key === ' ' && tag !== 'BUTTON' && tag !== 'A') { e.preventDefault(); controller.toggleZonePrimaryActivity() }
     }
     const onKeyUp = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase()
@@ -133,8 +141,11 @@ export function PixelWorldPage({ onRestart, onExitToClassic, onOpenInstructions,
       window.cancelAnimationFrame(rafId)
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pointerdown', onFirstGesture)
+      window.removeEventListener('keydown', onFirstGesture)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
+      renderer.dispose()
       audio.dispose()
       audioRef.current = null
       controller.flushWorld2D()
@@ -143,6 +154,23 @@ export function PixelWorldPage({ onRestart, onExitToClassic, onOpenInstructions,
       rendererRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    controllerRef.current?.setExternalModalOpen(Boolean(showFtSheet || showCompare || instructionsOpen))
+  }, [showFtSheet, showCompare, instructionsOpen])
+
+  const getTimingPos = useCallback(() => {
+    const s = controllerRef.current?.activitySession
+    return s?.kind === 'HARD_LABOR' ? s.pos : null
+  }, [])
+
+  const combinedLogs = useMemo(() => {
+    if (!run) return []
+    return [
+      ...run.eventLog.map((e, i) => ({ ...e, uid: `ev-${e.month}-${i}`, order: i })),
+      ...run.microEventLog.map((e, i) => ({ ...e, uid: `mic-${e.month}-${i}`, order: 10000 + i })),
+    ].sort((a, b) => b.month - a.month || b.order - a.order)
+  }, [run?.eventLog, run?.microEventLog])
 
   if (!run || !hud) return null
   const p = run.player
@@ -154,10 +182,6 @@ export function PixelWorldPage({ onRestart, onExitToClassic, onOpenInstructions,
     : !hud.canFastForward
       ? 'Xử lý sự kiện trước'
       : `Qua tháng (${stanceNames[hud.skipTargetStance]})`
-  const combinedLogs = [
-    ...run.eventLog.map((e, i) => ({ ...e, uid: `ev-${e.month}-${i}`, order: i })),
-    ...run.microEventLog.map((e, i) => ({ ...e, uid: `mic-${e.month}-${i}`, order: 10000 + i })),
-  ].sort((a, b) => b.month - a.month || b.order - a.order)
   const domArchetype = p.served >= 3 ? getDominantArchetype(p.archetypeScores) : null
 
   function walkToPointer(e: PointerEvent<HTMLCanvasElement>) {
@@ -222,7 +246,7 @@ export function PixelWorldPage({ onRestart, onExitToClassic, onOpenInstructions,
             {audioEnabled ? '🔊 Âm' : '🔇 Tắt'}
           </button>
           <button type="button" onClick={() => controller?.toggleFullMap()}>Bản đồ (M)</button>
-          <button type="button" onClick={() => onExitToClassic()}>Sang Cổ điển</button>
+          <button type="button" onClick={() => onExitToClassic(undefined, true)}>Sang Cổ điển</button>
           <button type="button" onClick={onOpenInstructions}>? Hướng dẫn</button>
           <button type="button" onClick={onFont} aria-pressed={largeFont} aria-label="Tăng cỡ chữ">A+</button>
           <button type="button" onClick={onTheme} aria-label="Đổi giao diện sáng hoặc tối">◐</button>
@@ -506,19 +530,37 @@ export function PixelWorldPage({ onRestart, onExitToClassic, onOpenInstructions,
         session={hud.activitySession}
         hasPending={Boolean(run.pending || run.pendingReflection)}
         reducedMotion={reducedMotion}
+        studiedFactsCount={hud.studiedFactsCount}
+        shakeSeq={hud.activityShakeSeq}
         npcName={hud.activitySession?.kind === 'SOCIALIZE' ? p.cast?.[hud.activitySession.npcId] : undefined}
+        getTimingPos={getTimingPos}
         onHitTiming={() => {
           const res = controller?.hitWorkshopTiming(reducedMotion)
-          if (res) audioRef.current?.playFeedback(res.hit)
+          if (!res || res.ignored) return
+          if (res.completed) audioRef.current?.playFeedback('complete')
+          else if (res.perfect) audioRef.current?.playFeedback('perfect', res.hits)
+          else if (res.hit) audioRef.current?.playFeedback('hit', res.hits)
+          else audioRef.current?.playFeedback('miss')
         }}
         onSelectQuizTerm={id => controller?.selectQuizTerm(id)}
         onSelectQuizDef={id => {
-          const ok = controller?.selectQuizDef(id)
-          if (ok !== undefined) audioRef.current?.playFeedback(ok)
+          const res = controller?.selectQuizDef(id)
+          if (!res) return
+          if (res.completed) audioRef.current?.playFeedback('complete')
+          else if (res.matched) audioRef.current?.playFeedback('hit', res.streak)
+          else audioRef.current?.playFeedback('miss')
         }}
         onChooseTopic={t => controller?.chooseSocializeTopic(t)}
-        onFinishSocialize={() => controller?.finishSocialize()}
-        onInstantLayLow={() => controller?.doInstantLayLow()}
+        onFinishSocialize={() => {
+          controller?.finishSocialize()
+          audioRef.current?.playFeedback('complete')
+        }}
+        onInstantLayLow={() => {
+          if (controller?.doInstantLayLow()) audioRef.current?.playFeedback('complete')
+        }}
+        onResolveCellCheck={choice => {
+          if (controller?.doInstantLayLow(choice)) audioRef.current?.playFeedback('complete')
+        }}
         onSleepToEnd={() => controller?.sleepUntilEndOfMonth()}
         onOpenLawyer={() => controller?.openSolitaryLawyer()}
         onCancel={() => controller?.cancelActivity()}
@@ -556,7 +598,7 @@ export function PixelWorldPage({ onRestart, onExitToClassic, onOpenInstructions,
 
       <FullMapModal
         open={hud.fullMapOpen}
-        renderState={controller ? controller.getRenderState() : null}
+        renderState={hud.fullMapOpen && controller ? controller.getRenderState() : null}
         unlockedZones={hud.unlockedZones}
         inSolitary={hud.inSolitary}
         onSelectZone={z => controller?.fastTravelToZone(z)}

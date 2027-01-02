@@ -11,6 +11,7 @@ export interface DiscoverySpot {
   title: string
   text: string
   source: 'fact' | 'micro'
+  isHidden?: boolean
 }
 
 interface RawFact { id: string; countryId: string; text: string }
@@ -19,59 +20,88 @@ interface RawMicro { id: string; text: string }
 const VN_FACTS = (factsRaw as RawFact[]).filter(f => f.countryId === 'VN' && f.text)
 const MICRO_TEXTS = (microRaw as RawMicro[]).filter(m => m.text)
 
-const NORMAL_POOL: readonly { tx: number; ty: number; zone: ZoneId }[] = [
-  { tx: 10, ty: 14, zone: 'CELL_BLOCK' },
-  { tx: 9, ty: 22, zone: 'CELL_BLOCK' },
-  { tx: 28, ty: 15, zone: 'COURTYARD' },
-  { tx: 18, ty: 14, zone: 'COURTYARD' },
-  { tx: 36, ty: 15, zone: 'WORKSHOP' },
-  { tx: 40, ty: 22, zone: 'WORKSHOP' },
-  { tx: 35, ty: 5, zone: 'LIBRARY' },
-  { tx: 28, ty: 29, zone: 'CANTEEN' },
-  { tx: 5, ty: 8, zone: 'WARD_NORTH' },
-  { tx: 25, ty: 8, zone: 'VISITATION' },
-  { tx: 35, ty: 31, zone: 'INFIRMARY_ALLEY' },
-  { tx: 43, ty: 29, zone: 'INFIRMARY_ALLEY' },
+export const NORMAL_SPOT_POOL: readonly { tx: number; ty: number; zone: ZoneId }[] = [
+  { tx: 10, ty: 18, zone: 'CELL_BLOCK' },
+  { tx: 11, ty: 25, zone: 'CELL_BLOCK' },
+  { tx: 36, ty: 18, zone: 'COURTYARD' },
+  { tx: 20, ty: 24, zone: 'COURTYARD' },
+  { tx: 47, ty: 18, zone: 'WORKSHOP' },
+  { tx: 50, ty: 25, zone: 'WORKSHOP' },
+  { tx: 48, ty: 6, zone: 'LIBRARY' },
+  { tx: 35, ty: 35, zone: 'CANTEEN' },
+  { tx: 7, ty: 9, zone: 'WARD_NORTH' },
+  { tx: 31, ty: 9, zone: 'VISITATION' },
+  { tx: 45, ty: 37, zone: 'INFIRMARY_ALLEY' },
+  { tx: 53, ty: 35, zone: 'INFIRMARY_ALLEY' },
 ]
 
-// Exact verified safe tiles in SOLITARY avoiding bed (4..5,31), spawn (8,29), event stand (14,29), door (16,29..30).
-export const SOLITARY_SPOT_POOL: readonly { tx: number; ty: number; zone: ZoneId }[] = [
-  { tx: 6, ty: 27, zone: 'SOLITARY' },
-  { tx: 11, ty: 31, zone: 'SOLITARY' },
-  { tx: 13, ty: 27, zone: 'SOLITARY' },
+/** Hidden spots tucked in outer perimeter alleys behind the buildings. */
+export const HIDDEN_PERIMETER_POOL: readonly { tx: number; ty: number; zone: ZoneId }[] = [
+  { tx: 9, ty: 2, zone: 'COURTYARD' },
+  { tx: 29, ty: 2, zone: 'COURTYARD' },
+  { tx: 50, ty: 2, zone: 'COURTYARD' },
+  { tx: 2, ty: 14, zone: 'COURTYARD' },
+  { tx: 2, ty: 29, zone: 'COURTYARD' },
+  { tx: 57, ty: 14, zone: 'COURTYARD' },
+  { tx: 57, ty: 29, zone: 'COURTYARD' },
+  { tx: 9, ty: 41, zone: 'COURTYARD' },
+  { tx: 29, ty: 41, zone: 'COURTYARD' },
+  { tx: 50, ty: 41, zone: 'COURTYARD' },
 ]
+
+// Exact verified safe tiles in SOLITARY avoiding bed (6..7,37), spawn (10,35), event stand (10,33), door (10..11,32).
+export const SOLITARY_SPOT_POOL: readonly { tx: number; ty: number; zone: ZoneId }[] = [
+  { tx: 6, ty: 34, zone: 'SOLITARY' },
+  { tx: 14, ty: 34, zone: 'SOLITARY' },
+  { tx: 14, ty: 37, zone: 'SOLITARY' },
+]
+
+function pickSpotContent(rng: () => number, month: number, loc: { tx: number; ty: number; zone: ZoneId }, isHidden: boolean): DiscoverySpot {
+  const useFact = MICRO_TEXTS.length === 0 || rng() < 0.45
+  if (useFact && VN_FACTS.length > 0) {
+    const fact = VN_FACTS[Math.floor(rng() * VN_FACTS.length)]!
+    return {
+      id: `m${month}_${loc.tx}_${loc.ty}`,
+      tx: loc.tx, ty: loc.ty, zone: loc.zone,
+      title: isHidden ? 'Vật phẩm ẩn · Tư liệu (VN)' : 'Tư liệu thực tế (VN)',
+      text: fact.text,
+      source: 'fact',
+      ...(isHidden ? { isHidden: true } : {}),
+    }
+  }
+  const micro = MICRO_TEXTS[Math.floor(rng() * MICRO_TEXTS.length)]!
+  return {
+    id: `m${month}_${loc.tx}_${loc.ty}`,
+    tx: loc.tx, ty: loc.ty, zone: loc.zone,
+    title: isHidden ? 'Vật phẩm ẩn sau tường' : 'Tin đồn trong trại',
+    text: micro.text,
+    source: 'micro',
+    ...(isHidden ? { isHidden: true } : {}),
+  }
+}
 
 export function generateDiscoverySpots(seed: string, month: number, inSolitary: boolean): DiscoverySpot[] {
   const rng = mulberry32(fnv1a32(`${seed}:spots:${month}:${inSolitary ? 'sol' : 'open'}`))
-  const pool = [...(inSolitary ? SOLITARY_SPOT_POOL : NORMAL_POOL)]
-  const count = rng() < 0.5 ? 1 : 2
   const spots: DiscoverySpot[] = []
-
-  for (let i = 0; i < count && pool.length > 0; i++) {
-    const idx = Math.floor(rng() * pool.length)
-    const loc = pool.splice(idx, 1)[0]!
-    const useFact = MICRO_TEXTS.length === 0 || rng() < 0.45
-    if (useFact && VN_FACTS.length > 0) {
-      const fact = VN_FACTS[Math.floor(rng() * VN_FACTS.length)]!
-      spots.push({
-        id: `m${month}_${loc.tx}_${loc.ty}`,
-        tx: loc.tx, ty: loc.ty, zone: loc.zone,
-        title: 'Tư liệu thực tế (VN)',
-        text: fact.text,
-        source: 'fact',
-      })
-    } else if (MICRO_TEXTS.length > 0) {
-      // Read text only; ignore effects so exploration never shifts simulation balance.
-      const micro = MICRO_TEXTS[Math.floor(rng() * MICRO_TEXTS.length)]!
-      spots.push({
-        id: `m${month}_${loc.tx}_${loc.ty}`,
-        tx: loc.tx, ty: loc.ty, zone: loc.zone,
-        title: 'Tin đồn trong trại',
-        text: micro.text,
-        source: 'micro',
-      })
+  if (inSolitary) {
+    const pool = [...SOLITARY_SPOT_POOL]
+    const count = rng() < 0.5 ? 1 : 2
+    for (let i = 0; i < count && pool.length > 0; i++) {
+      const loc = pool.splice(Math.floor(rng() * pool.length), 1)[0]!
+      spots.push(pickSpotContent(rng, month, loc, false))
     }
+    return spots
   }
+  // Guarantee at least 1 hidden spot in the outer perimeter alleys behind the buildings.
+  const hiddenPool = [...HIDDEN_PERIMETER_POOL]
+  const hiddenCount = rng() < 0.45 ? 1 : 2
+  for (let i = 0; i < hiddenCount && hiddenPool.length > 0; i++) {
+    const loc = hiddenPool.splice(Math.floor(rng() * hiddenPool.length), 1)[0]!
+    spots.push(pickSpotContent(rng, month, loc, true))
+  }
+  const normalPool = [...NORMAL_SPOT_POOL]
+  const normalLoc = normalPool[Math.floor(rng() * normalPool.length)]!
+  spots.push(pickSpotContent(rng, month, normalLoc, false))
   return spots
 }
 

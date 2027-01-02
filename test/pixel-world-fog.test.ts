@@ -16,34 +16,34 @@ import {
 import { MAP_WIDTH, tileIndex } from '../src/features/pixel-world/model/mapVn.ts'
 
 test('vision radius R=6 distinguishes UNEXPLORED, EXPLORED, VISIBLE and hides NPCs outside VISIBLE', () => {
-  const fog = createInitialFog(8, 18)
+  const fog = createInitialFog(10, 21)
   // Spawn is VISIBLE
-  assert.equal(fog[tileIndex(8, 18)], FOG_VISIBLE)
-  assert.equal(isNpcVisibleInFog(fog, 8, 18), true)
-  // Distance 6 along X (14, 18) is VISIBLE
-  assert.equal(fog[tileIndex(14, 18)], FOG_VISIBLE)
-  // West cell block corner (2, 12) is pre-EXPLORED but outside R=6
-  assert.equal(fog[tileIndex(2, 12)], FOG_EXPLORED)
-  assert.equal(isNpcVisibleInFog(fog, 2, 12), false)
-  // Far corner (40, 30) is UNEXPLORED
-  assert.equal(fog[tileIndex(40, 30)], FOG_UNEXPLORED)
-  assert.equal(isNpcVisibleInFog(fog, 40, 30), false)
+  assert.equal(fog[tileIndex(10, 21)], FOG_VISIBLE)
+  assert.equal(isNpcVisibleInFog(fog, 10, 21), true)
+  // Distance 6 along X (16, 21) is VISIBLE
+  assert.equal(fog[tileIndex(16, 21)], FOG_VISIBLE)
+  // West cell block corner (4, 16) is pre-EXPLORED but outside R=6
+  assert.equal(fog[tileIndex(4, 16)], FOG_EXPLORED)
+  assert.equal(isNpcVisibleInFog(fog, 4, 16), false)
+  // Far corner (50, 38) is UNEXPLORED
+  assert.equal(fog[tileIndex(50, 38)], FOG_UNEXPLORED)
+  assert.equal(isNpcVisibleInFog(fog, 50, 38), false)
 
   // Moving away turns old VISIBLE tile into EXPLORED
-  updateFogVisibility(fog, 20, 18)
-  assert.equal(fog[tileIndex(8, 18)], FOG_EXPLORED)
-  assert.equal(isNpcVisibleInFog(fog, 8, 18), false)
-  assert.equal(fog[tileIndex(20, 18)], FOG_VISIBLE)
-  assert.equal(isNpcVisibleInFog(fog, 20, 18), true)
+  updateFogVisibility(fog, 24, 21)
+  assert.equal(fog[tileIndex(10, 21)], FOG_EXPLORED)
+  assert.equal(isNpcVisibleInFog(fog, 10, 21), false)
+  assert.equal(fog[tileIndex(24, 21)], FOG_VISIBLE)
+  assert.equal(isNpcVisibleInFog(fog, 24, 21), true)
 
   // Moving back inside ALREADY EXPLORED tiles still moves VISIBLE and downgrades old tiles to EXPLORED
-  updateFogVisibility(fog, 12, 18)
-  assert.equal(fog[tileIndex(12, 18)], FOG_VISIBLE)
-  assert.equal(fog[tileIndex(20, 18)], FOG_EXPLORED)
-  assert.equal(fog[tileIndex(2, 18)], FOG_EXPLORED)
+  updateFogVisibility(fog, 14, 21)
+  assert.equal(fog[tileIndex(14, 21)], FOG_VISIBLE)
+  assert.equal(fog[tileIndex(24, 21)], FOG_EXPLORED)
+  assert.equal(fog[tileIndex(4, 21)], FOG_EXPLORED)
 })
 
-test('Base64 bitset roundtrip covers edge bits 0, 7, 8, 1727, all-0, all-1, alternating, and length=288', () => {
+test('Base64 bitset roundtrip covers edge bits 0, 7, 8, last bit, all-0, all-1, alternating, and length=440', () => {
   const cases: Uint8Array[] = []
 
   // All 0
@@ -53,9 +53,9 @@ test('Base64 bitset roundtrip covers edge bits 0, 7, 8, 1727, all-0, all-1, alte
   const allOne = new Uint8Array(FOG_TILE_COUNT).fill(FOG_EXPLORED)
   cases.push(allOne)
 
-  // Edge bits 0, 7, 8, 1727
+  // Edge bits 0, 7, 8, last
   const edges = new Uint8Array(FOG_TILE_COUNT)
-  for (const idx of [0, 7, 8, 1727]) edges[idx] = FOG_VISIBLE
+  for (const idx of [0, 7, 8, FOG_TILE_COUNT - 1]) edges[idx] = FOG_VISIBLE
   cases.push(edges)
 
   // Alternating pattern
@@ -89,8 +89,8 @@ test('Base64 bitset roundtrip covers edge bits 0, 7, 8, 1727, all-0, all-1, alte
 test('corrupted Base64 falls back safely to initial fog', () => {
   assert.equal(decodeExploredMaskB64('invalid'), null)
   assert.equal(decodeExploredMaskB64('!'.repeat(FOG_B64_LENGTH)), null)
-  const restored = restoreFogFromMask('corrupted-data', 8, 18)
-  assert.equal(restored[tileIndex(8, 18)], FOG_VISIBLE)
-  assert.equal(restored[tileIndex(2, 12)], FOG_EXPLORED)
-  assert.equal(restored[tileIndex(44, 32)], FOG_UNEXPLORED)
+  const restored = restoreFogFromMask('corrupted-data', 10, 21)
+  assert.equal(restored[tileIndex(10, 21)], FOG_VISIBLE)
+  assert.equal(restored[tileIndex(4, 16)], FOG_EXPLORED)
+  assert.equal(restored[tileIndex(54, 40)], FOG_UNEXPLORED)
 })

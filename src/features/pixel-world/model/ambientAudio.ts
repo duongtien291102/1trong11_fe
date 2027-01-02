@@ -18,6 +18,8 @@ export function saveAudioPref(enabled: boolean): void {
   }
 }
 
+export type FeedbackSoundKind = 'hit' | 'perfect' | 'miss' | 'complete'
+
 const ZONE_PROFILE: Record<ZoneId, { freq: number; gain: number; q: number; type: BiquadFilterType }> = {
   WORKSHOP: { freq: 520, gain: 0.032, q: 2.2, type: 'bandpass' },
   COURTYARD: { freq: 320, gain: 0.025, q: 0.8, type: 'lowpass' },
@@ -116,21 +118,44 @@ export class AmbientAudioEngine {
     }, 500)
   }
 
-  playFeedback(success: boolean) {
-    if (!this.enabled || this.paused || !this.ensureGraph() || !this.ctx) return
+  playFeedback(kind: boolean | FeedbackSoundKind, comboStep = 0) {
+    if (!this.enabled || this.paused) return
+    const created = !this.ctx
+    if (!this.ensureGraph() || !this.ctx) return
+    if (created) this.applyTarget()
+    const resolved: FeedbackSoundKind = typeof kind === 'boolean' ? (kind ? 'hit' : 'miss') : kind
     try {
-      const osc = this.ctx.createOscillator()
-      const gain = this.ctx.createGain()
       const now = this.ctx.currentTime
-      osc.type = success ? 'triangle' : 'sawtooth'
-      osc.frequency.setValueAtTime(success ? 620 : 190, now)
-      gain.gain.setValueAtTime(0.04, now)
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08)
-      osc.connect(gain)
-      gain.connect(this.ctx.destination)
-      osc.start(now)
-      osc.stop(now + 0.09)
+      const playTone = (type: OscillatorType, freq: number, startOffset: number, dur: number, vol = 0.04) => {
+        if (!this.ctx) return
+        const osc = this.ctx.createOscillator()
+        const gain = this.ctx.createGain()
+        osc.type = type
+        osc.frequency.setValueAtTime(freq, now + startOffset)
+        gain.gain.setValueAtTime(vol, now + startOffset)
+        gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + dur)
+        osc.connect(gain)
+        gain.connect(this.ctx.destination)
+        osc.start(now + startOffset)
+        osc.stop(now + startOffset + dur + 0.01)
+      }
+      if (resolved === 'hit') {
+        playTone('triangle', 520 + Math.max(0, comboStep) * 90, 0, 0.08, 0.04)
+      } else if (resolved === 'perfect' || resolved === 'complete') {
+        playTone('triangle', 660, 0, 0.08, 0.045)
+        playTone('triangle', 880, 0.06, 0.1, 0.045)
+      } else {
+        playTone('sawtooth', 180, 0, 0.09, 0.035)
+      }
     } catch { /* ignore autoplay restriction */ }
+  }
+
+  unlock() {
+    if (!this.enabled || this.paused) return
+    if (this.ensureGraph() && this.ctx?.state === 'suspended') {
+      void this.ctx.resume().catch(() => {})
+    }
+    this.applyTarget()
   }
 
   setPaused(paused: boolean) {

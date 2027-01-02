@@ -1,5 +1,5 @@
-export const MAP_WIDTH = 48
-export const MAP_HEIGHT = 36
+export const MAP_WIDTH = 60
+export const MAP_HEIGHT = 44
 export const TILE_SIZE = 16
 export const WALK_SPEED = 4.5
 
@@ -28,6 +28,7 @@ export interface ZoneInfo {
   anchor: TilePoint
   floorColor: string
   floorAltColor: string
+  isBuilding?: boolean
 }
 
 export interface PropRect {
@@ -47,26 +48,26 @@ export interface InteractivePropDef {
 
 export const INTERACTIVE_PROPS: readonly InteractivePropDef[] = [
   {
-    id: 'courtyard_board', zone: 'COURTYARD', x1: 27, y1: 13, x2: 28, y2: 13,
+    id: 'courtyard_board', zone: 'COURTYARD', x1: 29, y1: 17, x2: 30, y2: 17,
     label: 'Bảng tin nội quy', action: 'instructions',
   },
   {
-    id: 'player_bed', zone: 'CELL_BLOCK', x1: 4, y1: 18, x2: 5, y2: 18,
+    id: 'player_bed', zone: 'CELL_BLOCK', x1: 6, y1: 21, x2: 7, y2: 21,
     label: 'Giường của bạn', action: 'flavor',
     flavorTitle: 'Giường của bạn',
     flavorText: 'Bạn ngồi xuống mép giường gỗ cứng, trần buồng giam ám mùi ẩm mốc...',
   },
   {
-    id: 'solitary_bars', zone: 'SOLITARY', x1: 15, y1: 29, x2: 16, y2: 30,
+    id: 'solitary_bars', zone: 'SOLITARY', x1: 10, y1: 32, x2: 11, y2: 32,
     label: 'Song sắt biệt giam', action: 'flavor',
     flavorTitle: 'Song sắt biệt giam',
-    flavorText: 'Qua khe song sắt lạnh ngắt, hành lang ngoài kia yên ắng đến rợn người.',
+    flavorText: 'Qua khe song sắt lạnh ngắt, khoảng sân ngoài kia yên ắng đến rợn người.',
   },
 ]
 
 export const ZONE_INTRO_TOASTS: Record<ZoneId, string> = {
   CELL_BLOCK: 'Buồng giam A: Bấm Space cạnh giường để Nằm im, hoặc xa giường để Giao du.',
-  COURTYARD: 'Sân chung: Khu giao du chính. Bảng tin phía bắc chứa nội quy & hướng dẫn.',
+  COURTYARD: 'Sân chung: Sân nối trước cửa mọi khu. Để ý các hành lang phía sau tường nhà — có thể có vật phẩm ẩn.',
   WORKSHOP: 'Xưởng lao động: Bấm Space để Lao động chăm chỉ kiếm tiền lưu ký & cải tạo.',
   LIBRARY: 'Thư viện & Lớp học nghề: Bấm Space để Tập luyện & Học nghề.',
   WARD_NORTH: 'Nhà quản giáo: Nơi xử lý kỷ luật, đặc xá và hỏi cung.',
@@ -91,60 +92,78 @@ export function findNearbyInteractiveProp(px: number, py: number, maxDist: numbe
   return best
 }
 
-export const PLAYER_SPAWN: TilePoint = { tx: 8, ty: 18 }
-export const PLAYER_BED: TilePoint = { tx: 6, ty: 18 }
-export const SOLITARY_SPAWN: TilePoint = { tx: 8, ty: 29 }
-export const SOLITARY_EVENT_STAND: TilePoint = { tx: 14, ty: 29 }
+export const PLAYER_SPAWN: TilePoint = { tx: 10, ty: 21 }
+export const PLAYER_BED: TilePoint = { tx: 7, ty: 21 }
+export const SOLITARY_SPAWN: TilePoint = { tx: 10, ty: 35 }
+export const SOLITARY_EVENT_STAND: TilePoint = { tx: 10, ty: 33 }
 
+/** 8 detached buildings with open COURTYARD weaving between and around every building (outer lane 2 tiles, inner lanes 4 tiles). */
 export const ZONES: readonly ZoneInfo[] = [
-  { id: 'WARD_NORTH', label: 'Nhà quản giáo & Hỏi cung', shortLabel: 'Quản giáo', x1: 2, y1: 2, x2: 15, y2: 10, anchor: { tx: 8, ty: 6 }, floorColor: '#3a424c', floorAltColor: '#343b45' },
-  { id: 'VISITATION', label: 'Phòng thăm gặp', shortLabel: 'Thăm gặp', x1: 17, y1: 2, x2: 30, y2: 10, anchor: { tx: 23, ty: 6 }, floorColor: '#484d46', floorAltColor: '#41463f' },
-  { id: 'LIBRARY', label: 'Thư viện & Lớp học nghề', shortLabel: 'Thư viện', x1: 32, y1: 2, x2: 45, y2: 10, anchor: { tx: 38, ty: 6 }, floorColor: '#4a4337', floorAltColor: '#433c31' },
-  { id: 'CELL_BLOCK', label: 'Dãy buồng giam A', shortLabel: 'Buồng giam', x1: 2, y1: 12, x2: 15, y2: 24, anchor: { tx: 8, ty: 18 }, floorColor: '#3f464e', floorAltColor: '#383f47' },
-  { id: 'COURTYARD', label: 'Sân điểm danh & Sinh hoạt', shortLabel: 'Sân chung', x1: 17, y1: 12, x2: 30, y2: 24, anchor: { tx: 23, ty: 18 }, floorColor: '#696457', floorAltColor: '#615c50' },
-  { id: 'WORKSHOP', label: 'Xưởng may / Đan mây tre', shortLabel: 'Xưởng', x1: 32, y1: 12, x2: 45, y2: 24, anchor: { tx: 38, ty: 18 }, floorColor: '#4c4740', floorAltColor: '#443f39' },
-  { id: 'SOLITARY', label: 'Khu biệt giam', shortLabel: 'Biệt giam', x1: 2, y1: 26, x2: 15, y2: 33, anchor: { tx: 8, ty: 29 }, floorColor: '#2d3138', floorAltColor: '#282c32' },
-  { id: 'CANTEEN', label: 'Căng-tin & Nhà ăn', shortLabel: 'Căng-tin', x1: 17, y1: 26, x2: 30, y2: 33, anchor: { tx: 23, ty: 29 }, floorColor: '#4d4843', floorAltColor: '#45403b' },
-  { id: 'INFIRMARY_ALLEY', label: 'Bệnh xá & Góc khuất sau bếp', shortLabel: 'Bệnh xá', x1: 32, y1: 26, x2: 45, y2: 33, anchor: { tx: 38, ty: 29 }, floorColor: '#424d4f', floorAltColor: '#3a4547' },
+  { id: 'WARD_NORTH', label: 'Nhà quản giáo & Hỏi cung', shortLabel: 'Quản giáo', x1: 4, y1: 4, x2: 17, y2: 11, anchor: { tx: 10, ty: 8 }, floorColor: '#3a424c', floorAltColor: '#343b45', isBuilding: true },
+  { id: 'VISITATION', label: 'Phòng thăm gặp', shortLabel: 'Thăm gặp', x1: 22, y1: 4, x2: 37, y2: 11, anchor: { tx: 29, ty: 8 }, floorColor: '#484d46', floorAltColor: '#41463f', isBuilding: true },
+  { id: 'LIBRARY', label: 'Thư viện & Lớp học nghề', shortLabel: 'Thư viện', x1: 42, y1: 4, x2: 55, y2: 11, anchor: { tx: 48, ty: 8 }, floorColor: '#4a4337', floorAltColor: '#433c31', isBuilding: true },
+  { id: 'CELL_BLOCK', label: 'Dãy buồng giam A', shortLabel: 'Buồng giam', x1: 4, y1: 16, x2: 17, y2: 27, anchor: { tx: 10, ty: 21 }, floorColor: '#3f464e', floorAltColor: '#383f47', isBuilding: true },
+  { id: 'COURTYARD', label: 'Sân điểm danh & Sinh hoạt', shortLabel: 'Sân chung', x1: 2, y1: 2, x2: 57, y2: 41, anchor: { tx: 29, ty: 21 }, floorColor: '#696457', floorAltColor: '#615c50', isBuilding: false },
+  { id: 'WORKSHOP', label: 'Xưởng may / Đan mây tre', shortLabel: 'Xưởng', x1: 42, y1: 16, x2: 55, y2: 27, anchor: { tx: 48, ty: 21 }, floorColor: '#4c4740', floorAltColor: '#443f39', isBuilding: true },
+  { id: 'SOLITARY', label: 'Khu biệt giam', shortLabel: 'Biệt giam', x1: 4, y1: 32, x2: 17, y2: 39, anchor: { tx: 10, ty: 35 }, floorColor: '#2d3138', floorAltColor: '#282c32', isBuilding: true },
+  { id: 'CANTEEN', label: 'Căng-tin & Nhà ăn', shortLabel: 'Căng-tin', x1: 22, y1: 32, x2: 37, y2: 39, anchor: { tx: 29, ty: 35 }, floorColor: '#4d4843', floorAltColor: '#45403b', isBuilding: true },
+  { id: 'INFIRMARY_ALLEY', label: 'Bệnh xá & Góc khuất sau bếp', shortLabel: 'Bệnh xá', x1: 42, y1: 32, x2: 55, y2: 39, anchor: { tx: 48, ty: 35 }, floorColor: '#424d4f', floorAltColor: '#3a4547', isBuilding: true },
 ]
 
+export const BUILDING_ZONES: readonly ZoneInfo[] = ZONES.filter(z => z.isBuilding)
 export const ZONE_BY_ID = Object.fromEntries(ZONES.map(z => [z.id, z])) as Record<ZoneId, ZoneInfo>
 
-export const SOLITARY_DOORS: readonly TilePoint[] = [{ tx: 16, ty: 29 }, { tx: 16, ty: 30 }]
+export const SOLITARY_DOORS: readonly TilePoint[] = [{ tx: 10, ty: 32 }, { tx: 11, ty: 32 }]
 
 export const OPEN_DOORS: readonly TilePoint[] = [
-  { tx: 16, ty: 17 }, { tx: 16, ty: 18 },
-  { tx: 31, ty: 17 }, { tx: 31, ty: 18 },
-  { tx: 8, ty: 11 }, { tx: 9, ty: 11 },
-  { tx: 16, ty: 5 }, { tx: 16, ty: 6 },
-  { tx: 23, ty: 11 }, { tx: 24, ty: 11 },
-  { tx: 31, ty: 5 }, { tx: 31, ty: 6 },
-  { tx: 38, ty: 11 }, { tx: 39, ty: 11 },
-  { tx: 23, ty: 25 }, { tx: 24, ty: 25 },
-  { tx: 31, ty: 29 }, { tx: 31, ty: 30 },
-  { tx: 38, ty: 25 }, { tx: 39, ty: 25 },
+  { tx: 10, ty: 11 }, { tx: 11, ty: 11 },
+  { tx: 29, ty: 11 }, { tx: 30, ty: 11 },
+  { tx: 48, ty: 11 }, { tx: 49, ty: 11 },
+  { tx: 17, ty: 21 }, { tx: 17, ty: 22 },
+  { tx: 42, ty: 21 }, { tx: 42, ty: 22 },
+  { tx: 29, ty: 32 }, { tx: 30, ty: 32 },
+  { tx: 48, ty: 32 }, { tx: 49, ty: 32 },
 ]
 
 export const MAP_PROPS: readonly PropRect[] = [
-  { x: 4, y: 3, w: 3, h: 1, kind: 'desk' }, { x: 11, y: 3, w: 3, h: 1, kind: 'desk' },
-  { x: 19, y: 3, w: 2, h: 1, kind: 'table' }, { x: 26, y: 3, w: 2, h: 1, kind: 'table' }, { x: 19, y: 8, w: 2, h: 1, kind: 'bench' },
-  { x: 34, y: 3, w: 3, h: 1, kind: 'shelf' }, { x: 41, y: 3, w: 3, h: 1, kind: 'shelf' }, { x: 34, y: 8, w: 2, h: 1, kind: 'desk' }, { x: 41, y: 8, w: 2, h: 1, kind: 'desk' },
-  { x: 4, y: 14, w: 2, h: 1, kind: 'bed' }, { x: 4, y: 18, w: 2, h: 1, kind: 'bed' }, { x: 4, y: 22, w: 2, h: 1, kind: 'bed' }, { x: 12, y: 14, w: 2, h: 1, kind: 'bed' }, { x: 12, y: 22, w: 2, h: 1, kind: 'bed' },
-  { x: 27, y: 13, w: 2, h: 1, kind: 'board' }, { x: 19, y: 22, w: 3, h: 1, kind: 'bench' }, { x: 26, y: 22, w: 3, h: 1, kind: 'bench' },
-  { x: 34, y: 14, w: 2, h: 1, kind: 'machine' }, { x: 41, y: 14, w: 2, h: 1, kind: 'machine' }, { x: 34, y: 21, w: 2, h: 1, kind: 'machine' }, { x: 42, y: 21, w: 2, h: 2, kind: 'crate' },
-  { x: 4, y: 31, w: 2, h: 1, kind: 'bed' },
-  { x: 19, y: 31, w: 4, h: 1, kind: 'counter' }, { x: 26, y: 27, w: 2, h: 1, kind: 'table' }, { x: 26, y: 31, w: 2, h: 1, kind: 'table' },
-  { x: 34, y: 27, w: 2, h: 1, kind: 'med_bed' }, { x: 42, y: 27, w: 2, h: 1, kind: 'med_bed' }, { x: 42, y: 31, w: 2, h: 1, kind: 'crate' },
+  // WARD_NORTH (4..17, 4..11)
+  { x: 6, y: 5, w: 3, h: 1, kind: 'desk' }, { x: 13, y: 5, w: 3, h: 1, kind: 'desk' },
+  // VISITATION (22..37, 4..11)
+  { x: 24, y: 5, w: 2, h: 1, kind: 'table' }, { x: 33, y: 5, w: 2, h: 1, kind: 'table' }, { x: 24, y: 9, w: 2, h: 1, kind: 'bench' },
+  // LIBRARY (42..55, 4..11)
+  { x: 44, y: 5, w: 3, h: 1, kind: 'shelf' }, { x: 51, y: 5, w: 3, h: 1, kind: 'shelf' }, { x: 44, y: 9, w: 2, h: 1, kind: 'desk' }, { x: 52, y: 9, w: 2, h: 1, kind: 'desk' },
+  // CELL_BLOCK (4..17, 16..27)
+  { x: 6, y: 18, w: 2, h: 1, kind: 'bed' }, { x: 6, y: 21, w: 2, h: 1, kind: 'bed' }, { x: 6, y: 24, w: 2, h: 1, kind: 'bed' },
+  { x: 14, y: 18, w: 2, h: 1, kind: 'bed' }, { x: 14, y: 24, w: 2, h: 1, kind: 'bed' },
+  // COURTYARD central plaza (18..41, 16..27)
+  { x: 29, y: 17, w: 2, h: 1, kind: 'board' }, { x: 22, y: 25, w: 3, h: 1, kind: 'bench' }, { x: 35, y: 25, w: 3, h: 1, kind: 'bench' },
+  // WORKSHOP (42..55, 16..27)
+  { x: 45, y: 18, w: 2, h: 1, kind: 'machine' }, { x: 51, y: 18, w: 2, h: 1, kind: 'machine' }, { x: 45, y: 24, w: 2, h: 1, kind: 'machine' }, { x: 52, y: 24, w: 2, h: 2, kind: 'crate' },
+  // SOLITARY (4..17, 32..39)
+  { x: 6, y: 37, w: 2, h: 1, kind: 'bed' },
+  // CANTEEN (22..37, 32..39)
+  { x: 24, y: 37, w: 4, h: 1, kind: 'counter' }, { x: 32, y: 34, w: 2, h: 1, kind: 'table' }, { x: 32, y: 37, w: 2, h: 1, kind: 'table' },
+  // INFIRMARY_ALLEY (42..55, 32..39)
+  { x: 44, y: 34, w: 2, h: 1, kind: 'med_bed' }, { x: 52, y: 34, w: 2, h: 1, kind: 'med_bed' }, { x: 52, y: 37, w: 2, h: 1, kind: 'crate' },
 ]
 
 export const tileIndex = (tx: number, ty: number) => ty * MAP_WIDTH + tx
 export const inBounds = (tx: number, ty: number) => tx >= 0 && tx < MAP_WIDTH && ty >= 0 && ty < MAP_HEIGHT
 
+export function isBuildingWallTile(tx: number, ty: number): boolean {
+  for (const z of BUILDING_ZONES) {
+    const onX = (tx === z.x1 || tx === z.x2) && ty >= z.y1 && ty <= z.y2
+    const onY = (ty === z.y1 || ty === z.y2) && tx >= z.x1 && tx <= z.x2
+    if (onX || onY) return true
+  }
+  return false
+}
+
 export function createVnMap(): Uint8Array {
   const grid = new Uint8Array(MAP_WIDTH * MAP_HEIGHT)
   for (let y = 0; y < MAP_HEIGHT; y++) {
     for (let x = 0; x < MAP_WIDTH; x++) {
-      if (x <= 1 || x >= 46 || y <= 1 || y >= 34 || x === 16 || x === 31 || y === 11 || y === 25) {
+      if (x <= 1 || x >= MAP_WIDTH - 2 || y <= 1 || y >= MAP_HEIGHT - 2 || isBuildingWallTile(x, y)) {
         grid[tileIndex(x, y)] = TILE_WALL
       }
     }
@@ -168,7 +187,7 @@ export function isTileBlocked(grid: Uint8Array, tx: number, ty: number, solitary
 export function zoneAt(tx: number, ty: number): ZoneId | null {
   const x = Math.floor(tx)
   const y = Math.floor(ty)
-  return ZONES.find(z => x >= z.x1 && x <= z.x2 && y >= z.y1 && y <= z.y2)?.id ?? null
+  if (x <= 1 || x >= MAP_WIDTH - 2 || y <= 1 || y >= MAP_HEIGHT - 2) return null
+  const b = BUILDING_ZONES.find(z => x >= z.x1 && x <= z.x2 && y >= z.y1 && y <= z.y2)
+  return b ? b.id : 'COURTYARD'
 }
-
-export const getZoneInfo = (id: ZoneId) => ZONE_BY_ID[id]

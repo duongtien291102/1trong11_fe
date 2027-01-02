@@ -33,7 +33,7 @@ export function DialogueBubble({ npcId, flavor, cast, relationships, hasInmateCo
           )}
           {npcId === 'cellBoss' && (
             <button type="button" className="primary" onClick={() => onOpenCanteen(hasInmateContact ? 'inmate' : 'black_market')}>
-              {hasInmateContact ? 'Trao đổi bạn tù / Chợ đen' : 'Mở Chợ đen'}
+              Bạn tù &amp; Chợ đen
             </button>
           )}
           <button ref={closeRef} type="button" onClick={onClose}>Đóng (Esc)</button>

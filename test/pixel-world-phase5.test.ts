@@ -144,7 +144,8 @@ test('discovery spots are deterministic, exclude SOLITARY when open, persist col
   const s1 = generateDiscoverySpots('seed-spots', 1, false)
   const s2 = generateDiscoverySpots('seed-spots', 1, false)
   assert.deepEqual(s1, s2)
-  assert.ok(s1.length >= 1 && s1.length <= 2)
+  assert.ok(s1.length >= 2 && s1.length <= 3)
+  assert.ok(s1.some(s => s.title.includes('Vật phẩm ẩn')))
   assert.ok(s1.every(s => s.zone !== 'SOLITARY'))
 
   const sol = generateDiscoverySpots('seed-spots', 1, true)

@@ -1,7 +1,7 @@
 import './ui/pixel-world.css'
 
-export { QUIZ_POOL, SOCIALIZE_TOPICS, type ActivitySession } from './model/activities'
-export { AmbientAudioEngine } from './model/ambientAudio'
+export { QUIZ_POOL, SOCIALIZE_TOPICS, type ActivitySession, type CellCheckChoice } from './model/activities'
+export { AmbientAudioEngine, type FeedbackSoundKind } from './model/ambientAudio'
 export { BADGE_DEFINITIONS, type BadgeDef, type BadgeId, type WeatherKind } from './model/atmosphere'
 export { MONTH_DURATION_SEC, PixelWorldController, type HudSnapshot, type RenderState } from './model/controller'
 export type { DiscoverySpot } from './model/discoverySpots'

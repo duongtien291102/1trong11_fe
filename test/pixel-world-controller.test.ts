@@ -66,9 +66,9 @@ test('60s clock auto-flows when unpaused, freezes on modal/tabHidden/Pause, and 
 
 test('axis-separated collision slides smoothly along wall without tunneling', () => {
   const grid = createVnMap()
-  // Walk diagonally into north wall of CELL_BLOCK (y=11 is wall, y=12 is open)
+  // Walk diagonally into north wall of CELL_BLOCK (Map v2: y=16 is wall, y=17 is open interior)
   const startX = 12.5
-  const startY = 12.3
+  const startY = 17.3
   const moved = moveWithCollision(startX, startY, 0.25, -0.25, grid, false)
   assert.equal(moved.collidedY, true)
   assert.equal(moved.collidedX, false)

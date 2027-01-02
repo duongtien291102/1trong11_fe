@@ -31,6 +31,7 @@ import { PrisonerAvatar } from './PrisonerAvatar'
 
 interface Props {
   onRestart: () => void
+  onSwitchToPixel2d?: () => void
   onTheme: () => void
   onFont: () => void
   largeFont: boolean
@@ -50,7 +51,7 @@ const statBarVars: Record<'health' | 'sanity' | 'rehab' | 'respect', string> = {
   respect: 'var(--stat-respect)',
 }
 
-export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) {
+export function SessionScreen({ onRestart, onSwitchToPixel2d, onTheme, onFont, largeFont }: Props) {
   const run = useStore(gameSession, s => s.run)
   const month = useStore(gameSession, s => s.month)
   const speed = useStore(gameSession, s => s.speed)
@@ -71,6 +72,7 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
   const isNewbie = !run.meta.hasCompletedRun && history.length === 0
 
   const p = run.player
+  const canSwitchTo2d = Boolean(onSwitchToPixel2d && !run.ending && p.countryId === 'VN' && p.status === 'IN_PRISON')
   const home = country(p.countryId)
   const crimeInfo = crime(p.crimeId)
   const warningText = 'warningText' in home.gameplayTuning ? home.gameplayTuning.warningText : undefined
@@ -131,6 +133,16 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
               {' '}· Hồ sơ nhập trại
             </h1>
             <div className="toolbar">
+              {onSwitchToPixel2d && (
+                <button
+                  type="button"
+                  disabled={!canSwitchTo2d}
+                  title={canSwitchTo2d ? 'Chuyển sang bản đồ 2D Pixel (VN)' : 'Chế độ 2D Pixel chỉ khả dụng cho ván Việt Nam đang trong trại'}
+                  onClick={onSwitchToPixel2d}
+                >
+                  Bản đồ 2D
+                </button>
+              )}
               <button type="button" onClick={onFont} aria-pressed={largeFont} aria-label="Tăng cỡ chữ">A+</button>
               <button type="button" aria-label="Đổi giao diện sáng hoặc tối" onClick={onTheme}>◐</button>
             </div>
@@ -256,6 +268,16 @@ export function SessionScreen({ onRestart, onTheme, onFont, largeFont }: Props) 
             {showFacts ? 'Ẩn dữ liệu thực tế' : 'Hiện dữ liệu thực tế'}
           </button>
           <button type="button" onClick={openMemo}>✎ Ghi chú</button>
+          {onSwitchToPixel2d && (
+            <button
+              type="button"
+              disabled={!canSwitchTo2d}
+              title={canSwitchTo2d ? 'Chuyển sang bản đồ 2D Pixel (VN)' : 'Chế độ 2D Pixel chỉ khả dụng cho ván Việt Nam đang trong trại'}
+              onClick={onSwitchToPixel2d}
+            >
+              Bản đồ 2D
+            </button>
+          )}
           <button type="button" onClick={() => setShowInstructions(true)}>? Hướng dẫn</button>
           <button type="button" onClick={onFont} aria-pressed={largeFont} aria-label="Tăng cỡ chữ">A+</button>
           <button type="button" aria-label="Đổi giao diện sáng hoặc tối" onClick={onTheme}>◐</button>

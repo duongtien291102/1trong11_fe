@@ -271,7 +271,7 @@ export function EntryScreen({ onEnter, onEnterPixel2d, onMultiplayer, onTheme, o
                         {country(activeRun.player.countryId).name} · {crime(activeRun.player.crimeId)?.name ?? activeRun.player.crimeId} · {activeRun.currentMonth === 0 ? 'Nhập trại' : `Tháng ${activeRun.currentMonth}`}
                       </span>
                     </div>
-                    <button type="button" className="life-action active" onClick={onEnter}>
+                    <button type="button" className="life-action active" onClick={handleStart}>
                       Tiếp tục
                     </button>
                   </li>

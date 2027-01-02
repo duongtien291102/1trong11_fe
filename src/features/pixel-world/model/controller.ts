@@ -1,20 +1,28 @@
 import { eventById } from '../../../entities/game-session/model/catalog.ts'
-import type { LastChoiceOutcome } from '../../../entities/game-session/model/session.ts'
 import type { Purchase, PurchaseCategory, Run, Stance, World2DState } from '../../../entities/game-session/model/types.ts'
 import {
-  ACTIVITY_BONUS_SEC, createLayLowActivity, createQuizActivity, createSocializeActivity, createTimingActivity,
-  getSocializeReply, hitTimingActivity, tickTimingActivity, tryMatchQuizPair,
-  type ActivitySession, type SocializeTopicId,
+  ACTIVITY_BONUS_SEC, type ActivitySession, type CellCheckChoice, type SocializeTopicId,
 } from './activities.ts'
 import {
-  BADGE_DEFINITIONS, evaluateBadges, getMonthlyWeather, loadBadgeState, saveBadgeState, syncBadgeRunSeed,
+  ActivityCoordinator, type ActivityCompleteOpts,
+} from './activityCoordinator.ts'
+export type { FloatingFeedback, MapSpeechBubble } from './activityCoordinator.ts'
+import {
+  computeDominantStance, hudSnapshotKey, zeroStances,
+  type ClickPing, type HudSnapshot, type InputKeys, type PropDialogue, type RenderState, type SessionStoreSlice,
+} from './hudSnapshot.ts'
+export { computeDominantStance } from './hudSnapshot.ts'
+export type { ClickPing, HudSnapshot, InputKeys, PropDialogue, RenderState, SessionStoreSlice } from './hudSnapshot.ts'
+import {
+  BADGE_DEFINITIONS, evaluateBadges, getMonthlyWeather, incrementStudiedFacts,
+  loadBadgeState, saveBadgeState, syncBadgeRunSeed,
   type BadgeId, type BadgeProgressState, type WeatherKind,
 } from './atmosphere.ts'
 import { moveWithCollision } from './collision.ts'
 import {
   findDiscoverySpotAt, findNearbyDiscoverySpot, generateDiscoverySpots, type DiscoverySpot,
 } from './discoverySpots.ts'
-import { createInitialFog, encodeExploredMaskB64, isZoneUnlocked, restoreFogFromMask, updateFogVisibility } from './fogOfWar.ts'
+import { FOG_B64_LENGTH, createInitialFog, encodeExploredMaskB64, isZoneUnlocked, restoreFogFromMask, updateFogVisibility } from './fogOfWar.ts'
 import {
   MAP_HEIGHT, MAP_WIDTH, PLAYER_BED, PLAYER_SPAWN, SOLITARY_SPAWN, WALK_SPEED, ZONES, ZONE_BY_ID, ZONE_INTRO_TOASTS,
   createVnMap, findInteractivePropAt, findNearbyInteractiveProp, isTileBlocked, zoneAt,
@@ -30,59 +38,7 @@ export const FAST_FORWARD_ANIM_SEC = 0.6
 export const PAUSED_REMINDER_SEC = 20
 export const SAVE_DEBOUNCE_MS = 3000
 
-const STANCES: readonly Stance[] = ['HARD_LABOR', 'TRAIN_STUDY', 'SOCIALIZE', 'LAY_LOW']
-const ZONE_ACTIVITIES: Record<ZoneId, readonly Stance[]> = {
-  WORKSHOP: ['HARD_LABOR'], LIBRARY: ['TRAIN_STUDY'], COURTYARD: ['SOCIALIZE'],
-  CELL_BLOCK: ['LAY_LOW', 'SOCIALIZE'], SOLITARY: ['LAY_LOW'],
-  WARD_NORTH: [], VISITATION: [], CANTEEN: [], INFIRMARY_ALLEY: [],
-}
-
-const zeroStances = (): Record<Stance, number> => ({ HARD_LABOR: 0, TRAIN_STUDY: 0, SOCIALIZE: 0, LAY_LOW: 0 })
 const round2 = (n: number) => Math.round(n * 100) / 100
-
-/** Max stanceSec wins; tie breaks to lastStance; all-zero defaults to LAY_LOW. */
-export function computeDominantStance(stanceSec: Record<Stance, number>, lastStance: Stance | null): Stance {
-  const max = Math.max(...STANCES.map(s => stanceSec[s]))
-  if (max <= 0) return 'LAY_LOW'
-  const tied = STANCES.filter(s => stanceSec[s] === max)
-  return tied.length === 1 ? tied[0]! : (lastStance && tied.includes(lastStance) ? lastStance : tied[0]!)
-}
-
-export interface SessionStoreSlice {
-  getState: () => {
-    run: Run | null
-    lastOutcome: LastChoiceOutcome | null
-    stepMonth: (stance: Stance) => void
-    syncWorld2D: (world2d: World2DState) => void
-    setClockOwner: (owner: 'classic' | 'pixel2d') => void
-  }
-}
-
-export interface InputKeys { up: boolean; down: boolean; left: boolean; right: boolean }
-export interface ClickPing { tx: number; ty: number; ageSec: number }
-export interface PropDialogue { title: string; text: string }
-
-export interface HudSnapshot {
-  elapsedSecInt: number; elapsedSec: number; stanceSec: Record<Stance, number>; dominantStance: Stance
-  skipTargetStance: Stance; isPaused: boolean; speedMultiplier: 1 | 2 | 4; fastForwarding: boolean
-  isAdvancing: boolean; activitySession: ActivitySession | null
-  zone: ZoneId; zoneLabel: string; inSolitary: boolean; nearBed: boolean
-  nearbyNpc: NpcPlacement | null; nearbyProp: InteractivePropDef | null; nearbySpot: DiscoverySpot | null
-  pendingNpc: NpcPlacement | null; dialogueNpcId: NpcId | null; propDialogue: PropDialogue | null
-  canteenOpen: boolean; canteenTab: PurchaseCategory; canteenCategories: PurchaseCategory[]; canteenOnlyAction: Purchase | null
-  eventModalOpen: boolean; fullMapOpen: boolean
-  toast: string; idleReminder: boolean; unlockedZones: ZoneId[]; unlockedBadges: BadgeId[]
-  weather: WeatherKind; canFastForward: boolean; exitToClassic: boolean; exitToast: string
-  announcement: string; isBlockedByModal: boolean
-}
-
-export interface RenderState {
-  playerX: number; playerY: number; isMoving: boolean; walkPhase: number
-  elapsedSec: number; weather: WeatherKind
-  mandatoryPulseAgeSec: number | null; napDimAgeSec: number | null
-  grid: Uint8Array; fog: Uint8Array; npcs: NpcPlacement[]; discoverySpots: DiscoverySpot[]
-  solitaryLocked: boolean; path: TilePoint[]; clickPing: ClickPing | null; minimapDirty: boolean
-}
 
 export class PixelWorldController {
   readonly grid = createVnMap()
@@ -117,9 +73,9 @@ export class PixelWorldController {
   private ffStartElapsed = 0
   private ffTargetStance: Stance = 'LAY_LOW'
 
-  activitySession: ActivitySession | null = null
-  private quizAttempt = 0
+  private readonly activities = new ActivityCoordinator()
   private queuedToasts: string[] = []
+  get activitySession(): ActivitySession | null { return this.activities.session }
 
   keys: InputKeys = { up: false, down: false, left: false, right: false }
   path: TilePoint[] = []
@@ -137,9 +93,9 @@ export class PixelWorldController {
   canteenOnlyAction: Purchase | null = null
   eventModalOpen = false
   fullMapOpen = false
+  private externalModalOpen = false
   private autoOpenedPendingKey: string | null = null
   private mandatoryPulseAgeSec: number | null = null
-  private napDimAgeSec: number | null = null
   private prevPendingPriority: string | null = null
 
   tabHidden = false
@@ -182,9 +138,7 @@ export class PixelWorldController {
     this.badges = syncBadgeRunSeed(this.badges, run.seed)
     saveBadgeState(this.storage, this.badges)
 
-    if (saved && saved.mapId === 'VN_PRISON_V1') {
-      this.playerX = Number.isFinite(saved.tx) && saved.tx >= 2 && saved.tx < MAP_WIDTH - 2 ? saved.tx : PLAYER_SPAWN.tx + 0.5
-      this.playerY = Number.isFinite(saved.ty) && saved.ty >= 2 && saved.ty < MAP_HEIGHT - 2 ? saved.ty : PLAYER_SPAWN.ty + 0.5
+    if (saved) {
       this.elapsedSec = Math.max(0, Math.min(MONTH_DURATION_SEC, saved.elapsedSec))
       this.stanceSec = {
         HARD_LABOR: Math.max(0, saved.stanceSec.HARD_LABOR ?? 0),
@@ -192,9 +146,21 @@ export class PixelWorldController {
         SOCIALIZE: Math.max(0, saved.stanceSec.SOCIALIZE ?? 0),
         LAY_LOW: Math.max(0, saved.stanceSec.LAY_LOW ?? 0),
       }
-      this.fog = restoreFogFromMask(saved.exploredMaskB64, Math.floor(this.playerX), Math.floor(this.playerY))
-      this.seenZoneToasts = new Set(saved.seenZoneToasts ?? [])
-      this.collectedSpotIds = new Set(saved.collectedSpotIds ?? [])
+      if (saved.mapId === 'VN_PRISON_V2' && saved.exploredMaskB64.length === FOG_B64_LENGTH) {
+        this.playerX = Number.isFinite(saved.tx) && saved.tx >= 2 && saved.tx < MAP_WIDTH - 2 ? saved.tx : PLAYER_SPAWN.tx + 0.5
+        this.playerY = Number.isFinite(saved.ty) && saved.ty >= 2 && saved.ty < MAP_HEIGHT - 2 ? saved.ty : PLAYER_SPAWN.ty + 0.5
+        this.fog = restoreFogFromMask(saved.exploredMaskB64, Math.floor(this.playerX), Math.floor(this.playerY))
+        this.seenZoneToasts = new Set(saved.seenZoneToasts ?? [])
+        this.collectedSpotIds = new Set(saved.collectedSpotIds ?? [])
+      } else {
+        // Legacy VN_PRISON_V1 (48x36) or mismatched mask: preserve month clock/stances, reset layout state cleanly.
+        const safe = inSolitary ? SOLITARY_SPAWN : PLAYER_SPAWN
+        this.playerX = safe.tx + 0.5
+        this.playerY = safe.ty + 0.5
+        this.fog = createInitialFog(safe.tx, safe.ty)
+        this.seenZoneToasts = new Set()
+        this.collectedSpotIds = new Set()
+      }
     } else {
       this.playerX = PLAYER_SPAWN.tx + 0.5
       this.playerY = PLAYER_SPAWN.ty + 0.5
@@ -229,7 +195,7 @@ export class PixelWorldController {
 
   getWorld2DState(): World2DState {
     return {
-      mapId: 'VN_PRISON_V1',
+      mapId: 'VN_PRISON_V2',
       tx: round2(this.playerX),
       ty: round2(this.playerY),
       elapsedSec: round2(Math.min(MONTH_DURATION_SEC, Math.max(0, this.elapsedSec))),
@@ -307,7 +273,7 @@ export class PixelWorldController {
   private isOtherModalOpen(): boolean {
     const s = this.store.getState()
     return Boolean(
-      this.eventModalOpen || s.run?.pendingReflection || s.lastOutcome ||
+      this.eventModalOpen || this.externalModalOpen || s.run?.pendingReflection || s.lastOutcome ||
       this.dialogueNpcId || this.propDialogue || this.canteenOpen || this.fullMapOpen,
     )
   }
@@ -357,7 +323,7 @@ export class PixelWorldController {
     if (this.exitToClassic) return
     this.clearPath()
     this.fastForwarding = false
-    this.activitySession = null
+    this.activities.clear()
     this.flushWorld2D()
     this.store.getState().setClockOwner('classic')
     this.exitToClassic = true
@@ -405,7 +371,7 @@ export class PixelWorldController {
       this.isPaused = false
       this.pausedSec = 0
       this.fastForwarding = false
-      this.activitySession = null
+      this.activities.clear()
       this.autoOpenedPendingKey = null
       this.collectedSpotIds.clear()
       this.minimapDirty = true
@@ -460,7 +426,13 @@ export class PixelWorldController {
   }
 
   setTabHidden(hidden: boolean) { this.tabHidden = hidden; this.emitHud(false) }
-  dismissToast() { this.toast = ''; this.emitHud(false) }
+  setExternalModalOpen(open: boolean) {
+    if (this.externalModalOpen === open) return
+    this.externalModalOpen = open
+    if (open) { this.clearPath(); this.fastForwarding = false; this.keys = { up: false, down: false, left: false, right: false } }
+    this.emitHud(true)
+  }
+  dismissToast() { this.toast = ''; this.flushQueuedToast(); this.emitHud(false) }
   closeDialogue() { this.dialogueNpcId = null; this.propDialogue = null; this.emitHud(true) }
   closeEventModal() { this.eventModalOpen = false; this.emitHud(true) }
 
@@ -474,7 +446,7 @@ export class PixelWorldController {
   openCanteen(tab: PurchaseCategory = 'canteen', onlyAction: Purchase | null = null) {
     this.dialogueNpcId = null
     this.propDialogue = null
-    this.activitySession = null
+    this.activities.clear()
     this.clearPath()
     this.fastForwarding = false
     this.canteenTab = tab
@@ -491,7 +463,7 @@ export class PixelWorldController {
     this.dialogueNpcId = null
     this.propDialogue = null
     this.canteenOpen = false
-    this.activitySession = null
+    this.activities.clear()
     this.clearPath()
     this.fastForwarding = false
     this.eventModalOpen = true
@@ -502,25 +474,10 @@ export class PixelWorldController {
   /** Opens one of the 4 short interactive activities; permitted even while Pause is active. */
   openActivity(stance: Stance): boolean {
     const run = this.store.getState().run
-    if (!run || run.ending || this.exitToClassic || this.isOtherModalOpen() || this.activitySession) return false
-    const inSolitary = run.player.flags.solitaryMonths > 0
-    if (inSolitary && stance !== 'LAY_LOW') return false
-    const zone = this.currentZone()
-    if (!ZONE_ACTIVITIES[zone].includes(stance)) return false
-
+    if (!run || run.ending || this.exitToClassic || this.isOtherModalOpen()) return false
+    if (!this.activities.open(stance, run, this.currentZone(), run.player.flags.solitaryMonths > 0, this.getNpcs(), this.playerX, this.playerY)) return false
     this.clearPath()
     this.fastForwarding = false
-    if (stance === 'HARD_LABOR') {
-      this.activitySession = createTimingActivity()
-    } else if (stance === 'TRAIN_STUDY') {
-      this.quizAttempt++
-      this.activitySession = createQuizActivity(run.seed, run.currentMonth, this.quizAttempt)
-    } else if (stance === 'SOCIALIZE') {
-      const npcId: 'cellmate' | 'cellBoss' = zone === 'COURTYARD' ? 'cellBoss' : 'cellmate'
-      this.activitySession = createSocializeActivity(npcId)
-    } else {
-      this.activitySession = createLayLowActivity(inSolitary)
-    }
     this.emitHud(true)
     return true
   }
@@ -538,73 +495,75 @@ export class PixelWorldController {
 
   cancelActivity() {
     if (!this.activitySession) return
-    this.activitySession = null
+    this.activities.clear()
     this.flushQueuedToast()
     this.emitHud(true)
   }
 
-  private completeActivity(stance: Stance, opts?: { napDim?: boolean; noteToast?: string }) {
-    this.activitySession = null
-    if (opts?.noteToast) this.toast = opts.noteToast
-    else this.flushQueuedToast()
+  private completeActivity(stance: Stance, opts?: ActivityCompleteOpts) {
+    this.activities.clear()
+    if (opts?.noteToast) {
+      this.toast = this.queuedToasts.length > 0 ? `${opts.noteToast} · ${this.queuedToasts.shift()!}` : opts.noteToast
+    } else this.flushQueuedToast()
 
-    this.advanceClock(ACTIVITY_BONUS_SEC)
-    this.stanceSec[stance] += ACTIVITY_BONUS_SEC
+    const bonus = opts?.bonusSec ?? ACTIVITY_BONUS_SEC
+    this.activities.spawnFeedback(`+${bonus}s`, bonus > ACTIVITY_BONUS_SEC ? '#fde047' : '#5eead4', this.playerX, this.playerY)
+    if (opts?.badgeText) this.activities.spawnFeedback(opts.badgeText, '#fbbf24', this.playerX, this.playerY - 0.65)
+    this.advanceClock(bonus)
+    this.stanceSec[stance] += bonus
     this.lastStance = stance
-    if (opts?.napDim) this.napDimAgeSec = 0
+    if (opts?.napDim) this.activities.napDimAgeSec = 0
     this.tryStepMonth('activity')
     this.emitHud(true)
   }
 
-  hitWorkshopTiming(reducedMotion = false): { hit: boolean; completed: boolean } {
-    if (this.activitySession?.kind !== 'HARD_LABOR') return { hit: false, completed: false }
-    const res = hitTimingActivity(this.activitySession, reducedMotion)
-    this.activitySession = res.state
-    if (res.completed) this.completeActivity('HARD_LABOR')
-    else this.emitHud(true)
-    return { hit: res.hit, completed: res.completed }
+  hitWorkshopTiming(reducedMotion = false): { hit: boolean; perfect: boolean; unjammed: boolean; completed: boolean; ignored: boolean; hits: number } {
+    const res = this.activities.hitWorkshopTiming(reducedMotion, this.playerX, this.playerY)
+    if (res.ignored) return { hit: false, perfect: false, unjammed: false, completed: false, ignored: true, hits: res.hits }
+    if (res.completed) this.completeActivity('HARD_LABOR', res.reward)
+    else if (this.activitySession?.kind === 'HARD_LABOR') this.emitHud(true)
+    return { hit: res.hit, perfect: res.perfect, unjammed: res.unjammed, completed: res.completed, ignored: false, hits: res.hits }
   }
 
   selectQuizTerm(termId: string) {
-    if (this.activitySession?.kind !== 'TRAIN_STUDY') return
-    if (this.activitySession.matchedIds.includes(termId)) return
-    this.activitySession = { ...this.activitySession, selectedTermId: termId, wrongFlash: false }
-    this.emitHud(true)
+    if (this.activities.selectQuizTerm(termId)) this.emitHud(true)
   }
 
-  selectQuizDef(defId: string): boolean {
-    if (this.activitySession?.kind !== 'TRAIN_STUDY' || !this.activitySession.selectedTermId) return false
-    const res = tryMatchQuizPair(this.activitySession, this.activitySession.selectedTermId, defId)
-    this.activitySession = res.state
-    if (res.completed) this.completeActivity('TRAIN_STUDY')
-    else this.emitHud(true)
-    return res.matched
+  selectQuizDef(defId: string): { matched: boolean; completed: boolean; streak: number } {
+    const res = this.activities.selectQuizDef(defId)
+    if (res.completed) {
+      this.badges = incrementStudiedFacts(this.badges, res.pairsCount)
+      saveBadgeState(this.storage, this.badges)
+      this.completeActivity('TRAIN_STUDY', res.reward)
+    } else if (this.activitySession?.kind === 'TRAIN_STUDY') {
+      this.emitHud(true)
+    }
+    return { matched: res.matched, completed: res.completed, streak: res.streak }
   }
 
   chooseSocializeTopic(topicId: SocializeTopicId) {
-    if (this.activitySession?.kind !== 'SOCIALIZE') return
-    const run = this.store.getState().run
-    const rel = run?.player.relationships?.[this.activitySession.npcId] ?? 0
-    this.activitySession = {
-      ...this.activitySession,
-      selectedTopic: topicId,
-      replyText: getSocializeReply(this.activitySession.npcId, topicId, rel),
+    if (this.activities.chooseSocializeTopic(topicId, this.store.getState().run, this.getActiveSpots().filter(s => s.isHidden))) {
+      this.emitHud(true)
     }
-    this.emitHud(true)
   }
 
   finishSocialize() {
-    if (this.activitySession?.kind !== 'SOCIALIZE') return
-    this.completeActivity('SOCIALIZE')
+    if (this.activities.finishSocialize()) this.completeActivity('SOCIALIZE')
   }
 
-  doInstantLayLow() {
-    if (this.activitySession?.kind !== 'LAY_LOW') return
-    this.completeActivity('LAY_LOW', { napDim: true })
+  /** Returns true only when the LAY_LOW turn completes; false if it opened the cell-check prompt or was a no-op. */
+  doInstantLayLow(choice?: CellCheckChoice): boolean {
+    const res = this.activities.doInstantLayLow(this.store.getState().run, choice)
+    if (res.completed) {
+      this.completeActivity('LAY_LOW', res.opts)
+      return true
+    }
+    if (res.changed) this.emitHud(true)
+    return false
   }
 
   sleepUntilEndOfMonth(): boolean {
-    this.activitySession = null
+    this.activities.clear()
     this.flushQueuedToast()
     return this.triggerFastForward('LAY_LOW')
   }
@@ -612,7 +571,7 @@ export class PixelWorldController {
   triggerFastForward(forcedStance?: Stance): boolean {
     const run = this.store.getState().run
     if (!run || this.hasBlockingState() || this.isAdvancing || this.elapsedSec >= MONTH_DURATION_SEC || (this.activitySession && !forcedStance)) {
-      this.pushToast('Xử lý sự kiện hiện tại trước khi qua tháng.')
+      if (this.hasBlockingState()) this.pushToast('Xử lý sự kiện hiện tại trước khi qua tháng.')
       this.emitHud(true)
       return false
     }
@@ -649,6 +608,7 @@ export class PixelWorldController {
     this.fastForwarding = false
     this.dialogueNpcId = null
     this.collectedSpotIds.add(spot.id)
+    this.activities.spawnFeedback(spot.isHidden ? 'Vật phẩm ẩn!' : '+1 Tư liệu', '#fbbf24', spot.tx + 0.5, spot.ty + 0.5)
     this.propDialogue = { title: spot.title, text: spot.text }
     this.announcement = `Đã thu thập: ${spot.title}`
     this.flushWorld2D()
@@ -842,7 +802,7 @@ export class PixelWorldController {
 
     if (this.clickPing) { this.clickPing.ageSec += dt; if (this.clickPing.ageSec >= 0.45) this.clickPing = null }
     if (this.mandatoryPulseAgeSec !== null) { this.mandatoryPulseAgeSec += dt; if (this.mandatoryPulseAgeSec >= 0.5) this.mandatoryPulseAgeSec = null }
-    if (this.napDimAgeSec !== null) { this.napDimAgeSec += dt; if (this.napDimAgeSec >= 0.5) this.napDimAgeSec = null }
+    this.activities.tickJuice(dt)
     if (run.ending) { this.emitHud(false); return }
     if (this.eventModalOpen && !run.pending) this.eventModalOpen = false
 
@@ -857,15 +817,11 @@ export class PixelWorldController {
 
     if (this.pendingSaveAtMs !== null && nowMs >= this.pendingSaveAtMs) this.flushWorld2D()
 
-    // Timing bar minigame ticks via clamped dt while tab is visible.
-    if (this.activitySession?.kind === 'HARD_LABOR' && !this.tabHidden) {
-      const res = tickTimingActivity(this.activitySession, dt)
-      this.activitySession = res.state
-      if (res.completed) {
-        this.completeActivity('HARD_LABOR', { noteToast: 'Hoàn thành tự động do hết giờ.' })
-      } else {
-        this.emitHud(false)
-      }
+    // Timing bar & soft quiz bonus timer tick via clamped dt while tab is visible.
+    const actTick = this.activities.tickSession(dt, this.tabHidden)
+    if (actTick.handled) {
+      if (actTick.completed) this.completeActivity(actTick.completed.stance, actTick.completed.opts)
+      else this.emitHud(false)
       return
     }
 
@@ -977,6 +933,8 @@ export class PixelWorldController {
       fastForwarding: this.fastForwarding,
       isAdvancing: this.isAdvancing,
       activitySession: this.activitySession,
+      studiedFactsCount: this.badges.studiedFactsCount,
+      activityShakeSeq: this.activities.shakeSeq,
       zone,
       zoneLabel: ZONE_BY_ID[zone].label,
       inSolitary: Boolean(run && run.player.flags.solitaryMonths > 0),
@@ -1013,35 +971,18 @@ export class PixelWorldController {
       elapsedSec: this.elapsedSec,
       weather: run ? getMonthlyWeather(run.seed, run.currentMonth) : 'CLEAR',
       mandatoryPulseAgeSec: this.mandatoryPulseAgeSec,
-      napDimAgeSec: this.napDimAgeSec,
+      napDimAgeSec: this.activities.napDimAgeSec,
       grid: this.grid, fog: this.fog, npcs: this.getNpcs(), discoverySpots: this.getActiveSpots(),
       solitaryLocked: Boolean(run && run.player.flags.solitaryMonths > 0),
       path: this.path, clickPing: this.clickPing, minimapDirty: this.minimapDirty,
+      floatingFeedbacks: this.activities.floatingFeedbacks, speechBubble: this.activities.speechBubble,
     }
   }
 
   private emitHud(force: boolean) {
     if (!this.onHudChange) return
     const h = this.getHudSnapshot()
-    const actKey = h.activitySession
-      ? (h.activitySession.kind === 'HARD_LABOR'
-        ? `HL:${h.activitySession.hits}:${Math.floor(h.activitySession.elapsedSec)}`
-        : h.activitySession.kind === 'TRAIN_STUDY'
-          ? `TS:${h.activitySession.matchedIds.length}:${h.activitySession.selectedTermId ?? ''}:${h.activitySession.wrongFlash ? 1 : 0}`
-          : h.activitySession.kind === 'SOCIALIZE'
-            ? `SO:${h.activitySession.selectedTopic ?? ''}`
-            : `LL:${h.activitySession.inSolitary ? 1 : 0}`)
-      : ''
-    const key = [
-      h.elapsedSecInt, h.dominantStance, h.skipTargetStance, h.isPaused ? 1 : 0, h.speedMultiplier,
-      h.fastForwarding ? 1 : 0, h.isAdvancing ? 1 : 0, actKey,
-      h.zone, h.inSolitary ? 1 : 0, h.nearBed ? 1 : 0,
-      h.nearbyNpc?.id ?? '', h.nearbyProp?.id ?? '', h.nearbySpot?.id ?? '',
-      h.pendingNpc?.id ?? '', h.pendingNpc?.zone ?? '', h.dialogueNpcId ?? '', h.propDialogue?.title ?? '',
-      h.canteenOpen ? 1 : 0, h.canteenTab, h.canteenOnlyAction ?? '', h.eventModalOpen ? 1 : 0, h.fullMapOpen ? 1 : 0,
-      h.toast, h.idleReminder ? 1 : 0, h.unlockedZones.length, h.unlockedBadges.length,
-      h.canFastForward ? 1 : 0, h.exitToClassic ? 1 : 0, h.isBlockedByModal ? 1 : 0,
-    ].join('|')
+    const key = hudSnapshotKey(h, this.activities.hudKey())
     if (force || key !== this.lastHudKey) { this.lastHudKey = key; this.onHudChange(h) }
   }
 }

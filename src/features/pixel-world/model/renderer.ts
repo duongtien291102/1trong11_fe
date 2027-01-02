@@ -2,8 +2,8 @@ import { getDayNightTint } from './atmosphere.ts'
 import type { RenderState } from './controller.ts'
 import { FOG_EXPLORED, FOG_UNEXPLORED, isNpcVisibleInFog } from './fogOfWar.ts'
 import {
-  MAP_HEIGHT, MAP_PROPS, MAP_WIDTH, OPEN_DOORS, SOLITARY_DOORS, TILE_SIZE, ZONES, ZONE_BY_ID,
-  tileIndex, type PropRect,
+  BUILDING_ZONES, MAP_HEIGHT, MAP_PROPS, MAP_WIDTH, OPEN_DOORS, SOLITARY_DOORS, TILE_SIZE, ZONES, ZONE_BY_ID,
+  isBuildingWallTile, tileIndex, zoneAt, type PropRect, type ZoneId,
 } from './mapVn.ts'
 import type { NpcId, NpcPlacement } from './npcMapping.ts'
 
@@ -23,6 +23,17 @@ function createBufferCanvas(w: number, h: number): BufferCanvas {
   c.width = w
   c.height = h
   return c
+}
+
+const ROOF_COLORS: Partial<Record<ZoneId, { main: string; ridge: string; trim: string }>> = {
+  WARD_NORTH: { main: '#2e3c4f', ridge: '#3d5068', trim: '#1d2633' },
+  VISITATION: { main: '#3c4a41', ridge: '#4e6055', trim: '#252f29' },
+  LIBRARY: { main: '#5a3f30', ridge: '#70503e', trim: '#3b281e' },
+  CELL_BLOCK: { main: '#3a4048', ridge: '#4b535e', trim: '#23272d' },
+  WORKSHOP: { main: '#4f3a34', ridge: '#664a42', trim: '#332420' },
+  SOLITARY: { main: '#252830', ridge: '#343844', trim: '#15171c' },
+  CANTEEN: { main: '#524938', ridge: '#695d48', trim: '#363024' },
+  INFIRMARY_ALLEY: { main: '#32494d', ridge: '#415f64', trim: '#202f31' },
 }
 
 const NPC_COLORS: Record<NpcId | 'player', { shirt: string; pants: string; hair: string; skin: string; cap?: string }> = {
@@ -85,6 +96,9 @@ export class PixelWorldRenderer {
   private camX = 0
   private camY = 0
   private readonly reducedMotion: boolean
+  private resizeObserver: ResizeObserver | null = null
+  private observedCanvas: HTMLCanvasElement | null = null
+  private cachedRect: { width: number; height: number } | null = null
 
   constructor() {
     this.staticBuffer = createBufferCanvas(MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE)
@@ -100,7 +114,15 @@ export class PixelWorldRenderer {
     ctx.fillStyle = '#1b2028'
     ctx.fillRect(0, 0, MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE)
 
-    for (const z of ZONES) {
+    // Draw open courtyard ground first so it weaves continuously around and in front of every building.
+    const yard = ZONE_BY_ID.COURTYARD
+    for (let y = yard.y1; y <= yard.y2; y++) {
+      for (let x = yard.x1; x <= yard.x2; x++) {
+        ctx.fillStyle = (x + y) % 2 === 0 ? yard.floorColor : yard.floorAltColor
+        ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+      }
+    }
+    for (const z of BUILDING_ZONES) {
       for (let y = z.y1; y <= z.y2; y++) {
         for (let x = z.x1; x <= z.x2; x++) {
           ctx.fillStyle = (x + y) % 2 === 0 ? z.floorColor : z.floorAltColor
@@ -112,7 +134,7 @@ export class PixelWorldRenderer {
     const doorSet = new Set([...OPEN_DOORS, ...SOLITARY_DOORS].map(d => tileIndex(d.tx, d.ty)))
     for (let y = 0; y < MAP_HEIGHT; y++) {
       for (let x = 0; x < MAP_WIDTH; x++) {
-        const isBorder = x <= 1 || x >= 46 || y <= 1 || y >= 34 || x === 16 || x === 31 || y === 11 || y === 25
+        const isBorder = x <= 1 || x >= MAP_WIDTH - 2 || y <= 1 || y >= MAP_HEIGHT - 2 || isBuildingWallTile(x, y)
         if (!isBorder) continue
         if (doorSet.has(tileIndex(x, y))) {
           ctx.fillStyle = '#52525b'
@@ -182,6 +204,34 @@ export class PixelWorldRenderer {
     ctx.fillText(label, lx, ly)
   }
 
+  private ensureCanvasRect(canvas: HTMLCanvasElement): { width: number; height: number } {
+    if (this.observedCanvas !== canvas) {
+      this.resizeObserver?.disconnect()
+      this.observedCanvas = canvas
+      const r = canvas.getBoundingClientRect()
+      this.cachedRect = { width: r.width, height: r.height }
+      if (typeof ResizeObserver !== 'undefined') {
+        this.resizeObserver = new ResizeObserver(entries => {
+          const entry = entries[0]
+          if (entry) this.cachedRect = { width: entry.contentRect.width, height: entry.contentRect.height }
+        })
+        this.resizeObserver.observe(canvas)
+      }
+    }
+    if (!this.cachedRect) {
+      const r = canvas.getBoundingClientRect()
+      this.cachedRect = { width: r.width, height: r.height }
+    }
+    return this.cachedRect
+  }
+
+  dispose() {
+    this.resizeObserver?.disconnect()
+    this.resizeObserver = null
+    this.observedCanvas = null
+    this.cachedRect = null
+  }
+
   screenToWorldTile(clientX: number, clientY: number, canvas: HTMLCanvasElement) {
     const r = canvas.getBoundingClientRect()
     return {
@@ -196,7 +246,7 @@ export class PixelWorldRenderer {
     if (!outCtx || !ctx) return
 
     const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 3) : 1
-    const rect = canvas.getBoundingClientRect()
+    const rect = this.ensureCanvasRect(canvas)
     const targetW = rect.width > 0 ? Math.round(rect.width * dpr) : VIEWPORT_WIDTH * 2
     const targetH = rect.height > 0 ? Math.round(rect.height * dpr) : VIEWPORT_HEIGHT * 2
     if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -241,11 +291,15 @@ export class PixelWorldRenderer {
       ctx.stroke()
     }
 
-    // Layer 2: Filter NPCs & discovery spots by fog VISIBLE before Y-sort
+    // Layer 2: Filter NPCs & discovery spots by fog VISIBLE and roof occlusion before Y-sort
+    const playerZone = zoneAt(state.playerX, state.playerY)
+    const insideBuilding = playerZone && playerZone !== 'COURTYARD' ? playerZone : null
     const drawList: Array<{ y: number; draw: () => void }> = []
     const npcOverlays: Array<{ npc: NpcPlacement; sx: number; sy: number }> = []
     for (const spot of state.discoverySpots) {
       if (!isNpcVisibleInFog(state.fog, spot.tx, spot.ty)) continue
+      const spotZone = zoneAt(spot.tx, spot.ty)
+      if (spotZone && spotZone !== 'COURTYARD' && spotZone !== insideBuilding) continue
       const sx = (spot.tx + 0.5) * TILE_SIZE - this.camX
       const sy = (spot.ty + 0.5) * TILE_SIZE - this.camY
       if (sx < -16 || sx > VIEWPORT_WIDTH + 16 || sy < -16 || sy > VIEWPORT_HEIGHT + 16) continue
@@ -262,9 +316,16 @@ export class PixelWorldRenderer {
     }
     for (const npc of state.npcs) {
       if (!isNpcVisibleInFog(state.fog, npc.tx, npc.ty)) continue
+      const npcZone = zoneAt(npc.tx, npc.ty)
+      const hiddenByRoof = Boolean(npcZone && npcZone !== 'COURTYARD' && npcZone !== insideBuilding)
       const sx = (npc.tx + 0.5) * TILE_SIZE - this.camX
       const sy = (npc.ty + 0.5) * TILE_SIZE - this.camY
       if (sx < -24 || sx > VIEWPORT_WIDTH + 24 || sy < -24 || sy > VIEWPORT_HEIGHT + 24) continue
+      if (hiddenByRoof) {
+        // Keep only pending (!/?) marker visible above closed roofs so players never miss a story event.
+        if (npc.hasPending) npcOverlays.push({ npc, sx, sy })
+        continue
+      }
       npcOverlays.push({ npc, sx, sy })
       drawList.push({
         y: npc.ty + 0.5,
@@ -285,7 +346,42 @@ export class PixelWorldRenderer {
     drawList.sort((a, b) => a.y - b.y)
     for (const item of drawList) item.draw()
 
-    // Weather visual clipped strictly to outdoor COURTYARD
+    // Roofs hide interiors of buildings the player is not currently inside.
+    for (const b of BUILDING_ZONES) {
+      if (b.id === insideBuilding) continue
+      const rx = b.x1 * TILE_SIZE - this.camX
+      const ry = b.y1 * TILE_SIZE - this.camY
+      const rw = (b.x2 - b.x1 + 1) * TILE_SIZE
+      const rh = (b.y2 - b.y1 + 1) * TILE_SIZE
+      if (rx + rw < 0 || rx > VIEWPORT_WIDTH || ry + rh < 0 || ry > VIEWPORT_HEIGHT) continue
+      const pal = ROOF_COLORS[b.id] ?? { main: '#3a4048', ridge: '#4b535e', trim: '#23272d' }
+      ctx.fillStyle = pal.trim
+      ctx.fillRect(rx, ry, rw, rh)
+      ctx.fillStyle = pal.main
+      ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 6)
+      ctx.fillStyle = pal.trim
+      for (let sy = ry + 8; sy < ry + rh - 6; sy += 8) {
+        ctx.fillRect(rx + 2, sy, rw - 4, 1)
+      }
+      const ridgeY = Math.round(ry + (rh - 4) / 2) - 2
+      ctx.fillStyle = pal.ridge
+      ctx.fillRect(rx + 2, ridgeY, rw - 4, 5)
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'
+      ctx.fillRect(rx + 2, ridgeY, rw - 4, 1)
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'
+      ctx.fillRect(rx + 2, ry + rh, rw - 2, 4)
+      const doors = b.id === 'SOLITARY' ? SOLITARY_DOORS : OPEN_DOORS
+      for (const d of doors) {
+        if (d.tx >= b.x1 && d.tx <= b.x2 && d.ty >= b.y1 && d.ty <= b.y2) {
+          ctx.fillStyle = b.id === 'SOLITARY' ? '#7f1d1d' : '#a16207'
+          ctx.fillRect(d.tx * TILE_SIZE - this.camX, d.ty * TILE_SIZE - this.camY, TILE_SIZE, TILE_SIZE)
+          ctx.fillStyle = b.id === 'SOLITARY' ? '#ef4444' : '#fbbf24'
+          ctx.fillRect(d.tx * TILE_SIZE - this.camX + 2, d.ty * TILE_SIZE - this.camY + 2, TILE_SIZE - 4, 3)
+        }
+      }
+    }
+
+    // Weather visual drawn across outdoor courtyard & back alleys, punching out detached building interiors.
     if (state.weather !== 'CLEAR') {
       const cyZone = ZONE_BY_ID.COURTYARD
       const wx = cyZone.x1 * TILE_SIZE - this.camX
@@ -293,7 +389,17 @@ export class PixelWorldRenderer {
       const ww = (cyZone.x2 - cyZone.x1 + 1) * TILE_SIZE
       const wh = (cyZone.y2 - cyZone.y1 + 1) * TILE_SIZE
       ctx.save()
-      ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip()
+      ctx.beginPath()
+      ctx.rect(wx, wy, ww, wh)
+      for (const b of BUILDING_ZONES) {
+        ctx.rect(
+          b.x1 * TILE_SIZE - this.camX,
+          b.y1 * TILE_SIZE - this.camY,
+          (b.x2 - b.x1 + 1) * TILE_SIZE,
+          (b.y2 - b.y1 + 1) * TILE_SIZE,
+        )
+      }
+      ctx.clip('evenodd')
       if (state.weather === 'MIST') {
         ctx.fillStyle = 'rgba(203, 213, 225, 0.14)'
         ctx.fillRect(wx, wy, ww, wh)
@@ -302,9 +408,9 @@ export class PixelWorldRenderer {
         ctx.fillRect(wx, wy, ww, wh)
         if (!this.reducedMotion) {
           ctx.fillStyle = 'rgba(186, 230, 253, 0.55)'
-          for (let i = 0; i < 24; i++) {
-            const rx = wx + ((i * 37 + Math.floor(timeSec * 28)) % ww)
-            const ry = wy + ((i * 53 + Math.floor(timeSec * 140)) % wh)
+          for (let i = 0; i < 42; i++) {
+            const rx = wx + ((i * 53 + Math.floor(timeSec * 28)) % ww)
+            const ry = wy + ((i * 71 + Math.floor(timeSec * 140)) % wh)
             ctx.fillRect(rx, ry, 1, 5)
           }
         }
@@ -364,10 +470,12 @@ export class PixelWorldRenderer {
     const zoneFontPx = Math.max(11, Math.round(7.5 * s))
     outCtx.font = `700 ${zoneFontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`
     for (const z of ZONES) {
-      const f = state.fog[tileIndex(Math.floor((z.x1 + z.x2) / 2), z.y1 + 1)] ?? FOG_UNEXPLORED
+      const checkX = z.isBuilding ? Math.floor((z.x1 + z.x2) / 2) : z.anchor.tx
+      const checkY = z.isBuilding ? z.y1 + 1 : 16
+      const f = state.fog[tileIndex(checkX, checkY)] ?? FOG_UNEXPLORED
       if (f === FOG_UNEXPLORED) continue
-      const lx = ((z.x1 + z.x2 + 1) / 2) * TILE_SIZE - this.camX
-      const ly = (z.y1 + 0.95) * TILE_SIZE - this.camY
+      const lx = (z.isBuilding ? (z.x1 + z.x2 + 1) / 2 : z.anchor.tx + 0.5) * TILE_SIZE - this.camX
+      const ly = (z.isBuilding ? z.y1 + 0.95 : 16.4) * TILE_SIZE - this.camY
       if (lx < -80 || lx > VIEWPORT_WIDTH + 80 || ly < -20 || ly > VIEWPORT_HEIGHT + 20) continue
       outCtx.fillStyle = f === FOG_EXPLORED ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.42)'
       outCtx.fillText(z.shortLabel.toUpperCase(), lx * scaleX, ly * scaleY)
@@ -402,6 +510,54 @@ export class PixelWorldRenderer {
           outCtx.fillText(emote, mx, my + 0.5)
         }
       }
+    }
+
+    // Short NPC map speech bubble after Socialize (1.5s); fall back to player head if NPC is out of view.
+    if (state.speechBubble) {
+      const target = npcOverlays.find(o => o.npc.id === state.speechBubble!.npcId) ?? { sx: px, sy: py }
+      const rem = state.speechBubble.durationSec - state.speechBubble.ageSec
+      const alpha = Math.max(0, Math.min(1, rem / 0.3))
+      const bubbleFontPx = Math.max(11, Math.round(7.5 * s))
+      outCtx.save()
+      outCtx.globalAlpha = alpha
+      outCtx.font = `600 ${bubbleFontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`
+      const tw = outCtx.measureText(state.speechBubble.text).width
+      const padX = Math.round(6 * s)
+      const bh = bubbleFontPx + Math.round(6 * s)
+      const bw = tw + padX * 2
+      const bx = Math.max(bw / 2 + 6, Math.min(canvas.width - bw / 2 - 6, target.sx * scaleX))
+      const by = Math.max(bh / 2 + 6, (target.sy - 29) * scaleY)
+      outCtx.fillStyle = 'rgba(15,23,42,0.92)'
+      outCtx.fillRect(Math.round(bx - bw / 2), Math.round(by - bh / 2), Math.round(bw), Math.round(bh))
+      outCtx.strokeStyle = 'rgba(94,234,212,0.7)'
+      outCtx.lineWidth = Math.max(1, Math.round(s * 0.6))
+      outCtx.strokeRect(Math.round(bx - bw / 2), Math.round(by - bh / 2), Math.round(bw), Math.round(bh))
+      outCtx.fillStyle = '#f8fafc'
+      outCtx.fillText(state.speechBubble.text, bx, by + 0.5)
+      outCtx.restore()
+    }
+
+    // Crisp HiDPI floating juice text (+20s / +25s / PERFECT! / COMBO x3!)
+    if (state.floatingFeedbacks.length > 0) {
+      const floatFontPx = Math.max(13, Math.round(9 * s))
+      outCtx.save()
+      outCtx.font = `800 ${floatFontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`
+      outCtx.lineJoin = 'round'
+      outCtx.lineWidth = Math.max(2.5, Math.round(s * 1.4))
+      outCtx.strokeStyle = 'rgba(8,11,16,0.92)'
+      for (const fb of state.floatingFeedbacks) {
+        if (this.reducedMotion && fb.ageSec >= 0.7) continue
+        const p = Math.min(1, fb.ageSec / fb.durationSec)
+        const offsetY = this.reducedMotion ? 0 : p * 18
+        const alpha = this.reducedMotion ? 1 : Math.max(0, 1 - Math.max(0, (p - 0.5) / 0.5))
+        const fx = (fb.tx * TILE_SIZE - this.camX) * scaleX
+        const fy = (fb.ty * TILE_SIZE - this.camY - 24 - offsetY) * scaleY
+        outCtx.globalAlpha = alpha
+        outCtx.strokeText(fb.text, fx, fy)
+        outCtx.fillStyle = fb.color
+        outCtx.fillText(fb.text, fx, fy)
+      }
+      outCtx.restore()
     }
 
     const pendingNpc = state.npcs.find(n => n.hasPending)

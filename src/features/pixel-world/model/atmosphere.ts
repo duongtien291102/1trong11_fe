@@ -58,11 +58,12 @@ export interface BadgeProgressState {
   visitedZones: ZoneId[]
   talkedNpcs: NpcId[]
   laborStreak: number
+  studiedFactsCount: number
   runSeed?: string
 }
 
 export function emptyBadgeState(): BadgeProgressState {
-  return { unlocked: [], visitedZones: [], talkedNpcs: [], laborStreak: 0 }
+  return { unlocked: [], visitedZones: [], talkedNpcs: [], laborStreak: 0, studiedFactsCount: 0 }
 }
 
 export function loadBadgeState(storage?: Storage): BadgeProgressState {
@@ -76,11 +77,16 @@ export function loadBadgeState(storage?: Storage): BadgeProgressState {
       visitedZones: Array.isArray(parsed.visitedZones) ? parsed.visitedZones : [],
       talkedNpcs: Array.isArray(parsed.talkedNpcs) ? parsed.talkedNpcs : [],
       laborStreak: typeof parsed.laborStreak === 'number' && Number.isFinite(parsed.laborStreak) ? parsed.laborStreak : 0,
+      studiedFactsCount: typeof parsed.studiedFactsCount === 'number' && Number.isFinite(parsed.studiedFactsCount) ? parsed.studiedFactsCount : 0,
       runSeed: typeof parsed.runSeed === 'string' ? parsed.runSeed : undefined,
     }
   } catch {
     return emptyBadgeState()
   }
+}
+
+export function incrementStudiedFacts(prev: BadgeProgressState, delta = 1): BadgeProgressState {
+  return { ...prev, studiedFactsCount: prev.studiedFactsCount + delta }
 }
 
 export function saveBadgeState(storage: Storage | undefined, state: BadgeProgressState): void {
