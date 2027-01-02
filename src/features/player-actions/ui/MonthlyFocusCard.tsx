@@ -142,7 +142,7 @@ export function MonthlyFocusCard() {
             aria-expanded={showCanteen}
             onClick={openCanteen}
           >
-            Chi tiêu · Canteen{spentThisMonth ? ' (Đã dùng)' : ''}{autoCanteenEnabled ? ' (Tự động)' : ''}
+            Chi tiêu · Canteen {autoCanteenEnabled ? ' (Tự động)' : ''} {spentThisMonth ? ' (Đã dùng)' : ''}
           </button>
         )}
       </footer>

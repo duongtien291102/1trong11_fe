@@ -162,6 +162,16 @@ export interface AutoCanteenSettings {
   countrySpecialty1?: boolean
   countrySpecialty2?: boolean
 }
+export interface World2DState {
+  mapId: 'VN_PRISON_V1' | 'VN_PRISON_V2'
+  tx: number
+  ty: number
+  elapsedSec: number
+  stanceSec: Record<Stance, number>
+  exploredMaskB64: string
+  seenZoneToasts?: ('WARD_NORTH' | 'VISITATION' | 'LIBRARY' | 'CELL_BLOCK' | 'COURTYARD' | 'WORKSHOP' | 'SOLITARY' | 'CANTEEN' | 'INFIRMARY_ALLEY')[]
+  collectedSpotIds?: string[]
+}
 export interface Meta { isFirstRun: boolean; hasCompletedRun: boolean; unlockedCountries: CountryId[] }
 export interface Run {
   version: '2.4'; seed: string; meta: Meta; settings: { showRealWorldFacts: boolean; autoCanteen?: AutoCanteenSettings }
@@ -180,6 +190,7 @@ export interface Run {
   finalReflection?: string
   /** Player stats at the start of the current quarter; used for the 3-month recap entry. */
   quarterStart?: Stats
+  world2d?: World2DState
   eventLog: Entry[]; microEventLog: Entry[]; pauseReason: string
 }
 export interface Special {

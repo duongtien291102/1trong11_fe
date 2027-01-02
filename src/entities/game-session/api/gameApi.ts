@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { monthlyCatalogSchema } from '../model/monthlyCatalog'
+import { monthlyCatalogSchema } from '../model/monthlyCatalog.ts'
 
 const factSchema = z.object({
   id: z.string(),
@@ -90,7 +90,7 @@ export async function fetchRemoteSave(id: string, signal?: AbortSignal): Promise
   return response.json()
 }
 
-function compactRemoteSave(payload: unknown): string {
+export function compactRemoteSave(payload: unknown): string {
   const encoder = new TextEncoder()
   const raw = JSON.stringify(payload)
   if (encoder.encode(raw).length <= 58_000 || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -108,7 +108,11 @@ function compactRemoteSave(payload: unknown): string {
     const compacted = JSON.stringify({ ...clone, eventLog: [...notes, ...others.slice(-keep)] })
     if (encoder.encode(compacted).length <= 58_000) return compacted
   }
-  return JSON.stringify({ ...clone, eventLog: notes.slice(-40) })
+  const minimal: Record<string, unknown> = { ...clone, eventLog: notes.slice(-40) }
+  const minimalJson = JSON.stringify(minimal)
+  if (encoder.encode(minimalJson).length <= 58_000 || !('world2d' in minimal)) return minimalJson
+  delete minimal.world2d
+  return JSON.stringify(minimal)
 }
 
 export async function pushRemoteSave(id: string, payload: unknown): Promise<boolean> {

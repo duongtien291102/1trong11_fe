@@ -79,9 +79,9 @@ export function generateName(countryId: CountryId, state: { rng: number }): stri
 }
 
 export function defaultMeta(): Meta { return { isFirstRun: true, hasCompletedRun: false, unlockedCountries: [] } }
-export function spawn(seed: string, meta: Meta, requested?: CountryId, name?: string): Run {
+export function spawn(seed: string, meta: Meta, requested?: CountryId, name?: string, options?: { forceCountry?: boolean }): Run {
   const source = { rng: seedValue(seed) }
-  const home = requested && meta.unlockedCountries.includes(requested) ? requested : weighted(countries, c => c.gameplayTuning.spawnWeight, source).id as CountryId
+  const home = requested && (options?.forceCountry || meta.unlockedCountries.includes(requested)) ? requested : weighted(countries, c => c.gameplayTuning.spawnWeight, source).id as CountryId
   const profile = weighted(crimes, c => c.spawnWeight, source)
   const { min, max } = profile.sentenceMonths
   const sentence = min + Math.floor(random(source) * (max - min + 1))

@@ -33,7 +33,7 @@ export { endingLabel, isPeacemaker, resolveNpcPolicy } from './model/engine'
 export { choiceActualCost, choiceUnlocked } from './model/events'
 export { factFor } from './model/facts'
 export { formatFunds } from './model/currency'
-export { fetchCatalog, fetchRemoteSave, pushRemoteSave, getClientSaveId } from './api/gameApi'
+export { fetchCatalog, fetchRemoteSave, pushRemoteSave, getClientSaveId, compactRemoteSave } from './api/gameApi'
 export {
   MultiplayerApiError,
   createMpRoom,
@@ -92,6 +92,7 @@ export { hydrateCatalog } from './model/catalog'
 export { flattenCountry } from './model/normalize'
 export { migrateSaveGame, migrateSaveGame_v2_3_to_v2_4, saveKey, metaKey } from './model/storage'
 export { defaultMeta, formatCastText } from './model/spawn'
+export type { ClockOwner } from './model/session'
 export type {
   Run,
   Actor,
@@ -118,4 +119,5 @@ export type {
   PrisonCast,
   ReflectionMilestone,
   AutoCanteenSettings,
+  World2DState,
 } from './model/types'

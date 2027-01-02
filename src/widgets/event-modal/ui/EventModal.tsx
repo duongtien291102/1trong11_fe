@@ -3,7 +3,12 @@ import { useStore } from 'zustand'
 import { archetypeLabels, castRoleLabels, choiceActualCost, choiceUnlocked, eventById, formatCastText, formatFunds, gameSession, relationshipStatus, statNames, type CastRole, type Stats } from '../../../entities/game-session'
 import './event-modal.css'
 
-export function EventModal() {
+interface Props {
+  pendingOpen?: boolean
+  onDeferPending?: () => void
+}
+
+export function EventModal({ pendingOpen = true, onDeferPending }: Props = {}) {
   const run = useStore(gameSession, s => s.run)
   const lastOutcome = useStore(gameSession, s => s.lastOutcome)
   const fastEvents = useStore(gameSession, s => s.fastEvents)
@@ -17,10 +22,10 @@ export function EventModal() {
   useEffect(() => {
     if (lastOutcome) {
       continueBtn.current?.focus()
-    } else if (run?.pending && !isDeferred) {
+    } else if (run?.pending && pendingOpen && !isDeferred) {
       firstBtn.current?.focus()
     }
-  }, [run?.pending, isDeferred, lastOutcome])
+  }, [run?.pending, pendingOpen, isDeferred, lastOutcome])
 
   useEffect(() => {
     if (!lastOutcome) return
@@ -96,6 +101,7 @@ export function EventModal() {
   }
 
   if (!run.pending) return null
+  if (!pendingOpen) return null
   const event = eventById(run.pending)
   if (!event) return null
 
@@ -139,7 +145,10 @@ export function EventModal() {
             <button
               type="button"
               className="event-defer-btn"
-              onClick={() => setDeferredKey(eventKey)}
+              onClick={() => {
+                if (onDeferPending) onDeferPending()
+                else setDeferredKey(eventKey)
+              }}
             >
               Tạm gác lại <span aria-hidden="true">▾</span>
             </button>
